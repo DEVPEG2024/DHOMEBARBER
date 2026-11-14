@@ -1,5 +1,6 @@
 // Mises à jour à distance des apps (docs/fonctions/mises-a-jour-a-distance.md) : le build écrit
-// dist/ota/manifest.json (plugin `liveUpdateManifest` de vite.config.js), que les apps relisent sur
+// dist/ota/manifest.json et dist/ota/version.json (plugin `liveUpdateManifest` de vite.config.js) ;
+// les apps lisent le premier sur
 // dhomebarber.fr ; src/lib/liveUpdatePolicy.js décide s'il faut le télécharger. Le module natif ne
 // tourne pas dans Chromium : on vérifie ici le manifeste servi, la règle de décision, et que le
 // site lui-même ne s'en sert jamais.
@@ -10,6 +11,7 @@ import {
   decideUpdate,
   manifestEntries,
   parseManifest,
+  parseVersionFile,
   versionTime,
 } from '../src/lib/liveUpdatePolicy.js';
 
@@ -20,6 +22,7 @@ function manifeste(over = {}) {
   return parseManifest({
     format: 1,
     version: '20261114120000-abc1234',
+    content: 'c'.repeat(16),
     enabled: true,
     minNative: { ios: 22, android: 23 },
     files: [{ path: 'index.html', hash: H }, { path: 'assets/index-x.js', hash: 'b'.repeat(64) }],
@@ -28,7 +31,7 @@ function manifeste(over = {}) {
 }
 
 test.describe('Manifeste écrit par le build', () => {
-  test('liste chaque fichier de l’app avec sa vraie empreinte, à la version du code', async ({ request }) => {
+  test('liste chaque fichier de l’app avec sa vraie empreinte, et la version à part du code', async ({ request }) => {
     const res = await request.get('/ota/manifest.json');
     expect(res.ok()).toBe(true);
     const brut = await res.json();
@@ -40,8 +43,18 @@ test.describe('Manifeste écrit par le build', () => {
     if (process.env.LIVE_UPDATE !== 'off') expect(m.enabled).toBe(true);
 
     const chemins = m.files.map((f) => f.path);
-    expect(chemins.some((p) => p.startsWith('ota/')), 'le manifeste ne se liste pas lui-même').toBe(false);
-    expect(chemins).toEqual([...chemins].sort());
+    expect(chemins.filter((p) => p.startsWith('ota/')), 'le manifeste ne se liste pas lui-même').toEqual(['ota/version.json']);
+    const app = chemins.filter((p) => !p.startsWith('ota/'));
+    expect(app).toEqual([...app].sort());
+
+    // version.json : même version et même contenu que le manifeste, listé avec sa vraie empreinte ;
+    // `content` = empreinte de tous les fichiers de l'app (même contenu = pas de mise à jour)
+    const versionBrute = await (await request.get('/ota/version.json')).body();
+    const version = parseVersionFile(JSON.parse(versionBrute.toString('utf8')));
+    expect(version).toEqual({ version: m.version, content: m.content });
+    expect(m.files.find((f) => f.path === 'ota/version.json').hash).toBe(sha256(versionBrute));
+    const lignes = m.files.filter((f) => !f.path.startsWith('ota/')).map((f) => `${f.path}:${f.hash}`).join('\n');
+    expect(m.content).toBe(sha256(lignes).slice(0, 16));
 
     // index.html et tout ce qu'il charge sont dans la liste, avec l'empreinte du fichier servi
     const index = await (await request.get('/index.html')).body();
@@ -54,16 +67,23 @@ test.describe('Manifeste écrit par le build', () => {
       expect(fichier.hash).toBe(sha256(await (await request.get(`/${chemin}`)).body()));
     }
 
-    // Le code embarque la même version que le manifeste (sinon l'app se croirait toujours en retard)
+    // La version n'est jamais écrite dans le code : sinon presque tous les fichiers JS changeraient
+    // à chaque build (cascade des imports de Vite), et chaque déploiement, même sans changement,
+    // ferait retélécharger 5 Mo à chaque téléphone (mesuré sur le simulateur le 14 nov. 2026)
     const principal = charges.find((p) => /^assets\/index-[^/]+\.js$/.test(p));
     expect(principal).toBeTruthy();
-    expect((await (await request.get(`/${principal}`)).body()).toString('utf8')).toContain(m.version);
+    const code = (await (await request.get(`/${principal}`)).body()).toString('utf8');
+    expect(code).not.toContain(m.version);
+    expect(code).not.toContain(m.content);
   });
 
   test('un manifeste douteux est refusé', () => {
     expect(manifeste()).not.toBeNull();
     expect(manifeste({ format: 2 })).toBeNull();
     expect(manifeste({ version: '2026-11-14' })).toBeNull();
+    expect(manifeste({ content: 'abc' }), 'empreinte du contenu invalide').toBeNull();
+    expect(parseVersionFile({ version: '20261114120000-abc1234', content: 'c'.repeat(16) })).not.toBeNull();
+    expect(parseVersionFile({ version: 'dev', content: 'c'.repeat(16) })).toBeNull();
     expect(manifeste({ files: [] })).toBeNull();
     expect(manifeste({ files: [{ path: 'assets/a.js', hash: H }] }), 'sans index.html').toBeNull();
     for (const path of ['../index.html', '/index.html', 'assets/../../x', 'a\\b', 'assets//x.js']) {
@@ -95,6 +115,9 @@ test.describe('Décision de télécharger', () => {
     expect(decideUpdate({ ...base, manifest: manifeste({ version: '20261114090000-ccccccc' }) }))
       .toEqual({ download: true, reason: 'follow_site' });
     expect(raison({ manifest: manifeste({ version: OTA }) })).toBe('up_to_date');
+    // Déploiement sans changement de l'app (documentation) : autre heure, même contenu, rien
+    expect(raison({ currentContent: 'c'.repeat(16), manifest: manifeste({ version: '20261114090000-ccccccc' }) })).toBe('up_to_date');
+    expect(raison({ currentContent: 'd'.repeat(16), manifest: manifeste({ version: '20261114090000-ccccccc' }) })).toBe('follow_site');
     // Retour arrière sur Vercel : l'app suit, tant que ce n'est pas plus ancien que son build store
     expect(raison({ manifest: manifeste({ version: '20261111090000-ddddddd' }) })).toBe('follow_site');
     expect(raison({ manifest: manifeste({ version: '20261109090000-eeeeeee' }) })).toBe('older_than_store');

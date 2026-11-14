@@ -35,8 +35,14 @@ function listFiles(dir, root = dir, out = []) {
   return out
 }
 
-// Écrit dist/ota/manifest.json une fois tout le build écrit (fichiers de public/ compris) :
-// chaque fichier de l'app avec son empreinte sha256, lu par src/lib/liveUpdate.js dans les apps.
+// Écrit, une fois tout le build écrit (fichiers de public/ compris) :
+// - dist/ota/version.json : { version, content } de ce build, lu par l'app sur elle-même (jamais
+//   écrit dans le code : la version dans un fichier JS changerait l'empreinte de presque tous les
+//   fichiers JS à chaque build, par cascade des imports de Vite, et un déploiement sans changement
+//   ferait retélécharger 5 Mo à chaque téléphone) ;
+// - dist/ota/manifest.json : chaque fichier de l'app (version.json compris) avec son empreinte
+//   sha256, lu par src/lib/liveUpdate.js sur dhomebarber.fr. `content` = empreinte de l'ensemble
+//   des fichiers : même contenu, pas de mise à jour, quelle que soit l'heure du build.
 // LIVE_UPDATE=off (variable Vercel, puis redéploiement) : manifeste `enabled: false`, les apps
 // gardent la version qu'elles ont.
 function liveUpdateManifest(version) {
@@ -48,28 +54,29 @@ function liveUpdateManifest(version) {
       outDir = resolve(config.root, config.build.outDir)
     },
     closeBundle() {
-      const files = listFiles(outDir)
-        .filter((path) => !path.startsWith('ota/'))
-        .sort()
-        .map((path) => {
-          const bytes = readFileSync(join(outDir, path))
-          return { path, hash: createHash('sha256').update(bytes).digest('hex'), size: bytes.length }
-        })
+      const sha256 = (bytes) => createHash('sha256').update(bytes).digest('hex')
+      const entry = (path) => {
+        const bytes = readFileSync(join(outDir, path))
+        return { path, hash: sha256(bytes), size: bytes.length }
+      }
+      const files = listFiles(outDir).filter((path) => !path.startsWith('ota/')).sort().map(entry)
+      const content = sha256(files.map((f) => `${f.path}:${f.hash}`).join('\n')).slice(0, 16)
+      mkdirSync(join(outDir, 'ota'), { recursive: true })
+      writeFileSync(join(outDir, 'ota', 'version.json'), `${JSON.stringify({ version, content })}\n`)
       const manifest = {
         format: 1,
         version,
+        content,
         builtAt: new Date().toISOString(),
         enabled: process.env.LIVE_UPDATE !== 'off',
         minNative: LIVE_UPDATE_MIN_NATIVE,
-        files,
+        files: [...files, entry('ota/version.json')],
       }
-      mkdirSync(join(outDir, 'ota'), { recursive: true })
       writeFileSync(join(outDir, 'ota', 'manifest.json'), `${JSON.stringify(manifest)}\n`)
     },
   }
 }
 
-const BUNDLE_VERSION = bundleVersion()
 
 export default defineConfig({
   server: {
@@ -81,11 +88,8 @@ export default defineConfig({
       '@/': '/src/',
     },
   },
-  define: {
-    'import.meta.env.VITE_BUNDLE_VERSION': JSON.stringify(BUNDLE_VERSION),
-  },
   plugins: [
     react(),
-    liveUpdateManifest(BUNDLE_VERSION),
+    liveUpdateManifest(bundleVersion()),
   ]
 })

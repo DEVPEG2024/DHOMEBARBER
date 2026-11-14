@@ -12,31 +12,33 @@
 
 | Fichier | Rôle |
 |---|---|
-| `vite.config.js` | version du build (`AAAAMMJJhhmmss-<commit>`, injectée dans le code par `import.meta.env.VITE_BUNDLE_VERSION`), plugin `liveUpdateManifest` qui écrit `dist/ota/manifest.json` après le build, constante `LIVE_UPDATE_MIN_NATIVE` |
+| `vite.config.js` | version du build (`AAAAMMJJhhmmss-<commit>`), plugin `liveUpdateManifest` qui écrit `dist/ota/version.json` et `dist/ota/manifest.json` après le build, constante `LIVE_UPDATE_MIN_NATIVE` |
 | `src/lib/liveUpdatePolicy.js` | règles pures : adresse du site, lecture et contrôle du manifeste (`parseManifest`), décision (`decideUpdate`), liste pour le module (`manifestEntries`) |
-| `src/lib/liveUpdate.js` | branchement natif : `notifyAppReady`, version embarquée notée, versions en échec, vérification, téléchargement, `next` |
+| `src/lib/liveUpdate.js` | branchement natif : `notifyAppReady`, version qui tourne lue dans `/ota/version.json` de l'app, version embarquée notée, versions en échec, vérification, téléchargement, `next` |
 | `src/main.jsx` | `initLiveUpdate()` tout en haut, avant le reste (sans effet sur le site) |
 | `capacitor.config.ts` | réglages du module : `autoUpdate: false`, `statsUrl: ''`, `resetWhenUpdate`, `appReadyTimeout: 30000`, `keepUrlPathAfterReload` |
 | `vercel.json` | `/ota/*` sans cache et lisible depuis l'app (`Access-Control-Allow-Origin: *`) |
 | `e2e/mise-a-jour-a-distance.spec.js` | manifeste servi (empreintes, fichiers chargés par `index.html`, même version que le code), règle de décision, site qui ne le demande jamais |
 | `ios/App/App/PrivacyInfo.xcprivacy` (hors git) | `UserDefaults` `CA92.1` et `DiskSpace` `E174.1` ajoutés pour le module (14 nov. 2026), à côté de `FileTimestamp` `C617.1` |
 
-## Le manifeste
+## Le manifeste et la version
 
 `https://dhomebarber.fr/ota/manifest.json`, réécrit à chaque build :
 
 ```json
-{ "format": 1, "version": "20261114110617-94b13a2", "builtAt": "…", "enabled": true,
-  "minNative": { "ios": 22, "android": 23 },
-  "files": [{ "path": "index.html", "hash": "<sha256>", "size": 1179 }, …] }
+{ "format": 1, "version": "20261114112802-87ddf2b", "content": "cf7289376c1ece5c", "builtAt": "…",
+  "enabled": true, "minNative": { "ios": 22, "android": 23 },
+  "files": [{ "path": "index.html", "hash": "<sha256>", "size": 1179 }, …, { "path": "ota/version.json", … }] }
 ```
 
-Tous les fichiers de `dist/` sauf `ota/` et les fichiers cachés. Chaque fichier est téléchargé à son adresse sur dhomebarber.fr (`manifestEntries`) ; le module vérifie son empreinte, un fichier changé entre-temps (deux déploiements rapprochés) fait échouer ce téléchargement, repris à la vérification suivante.
+Tous les fichiers de `dist/` sauf `ota/` et les fichiers cachés, plus `ota/version.json` (`{ version, content }`), que l'app lit sur elle-même pour savoir ce qui tourne. `content` = empreinte de tous les fichiers de l'app : **deux builds du même code ont le même contenu**, un déploiement sans changement de l'app (commit de documentation) ne déclenche donc aucune mise à jour.
+
+**La version n'est jamais écrite dans le code JS** : Vite nomme chaque fichier d'après son contenu et presque tous importent le fichier principal ; une valeur qui change à chaque build dans ce fichier changeait 121 fichiers sur 159 (5,6 Mo bruts) à chaque déploiement, mesuré sur le simulateur le 14 nov. 2026. Une vraie modification du code change encore la plupart des fichiers JS pour la même raison (environ 5,6 Mo bruts, 1,5 à 2 Mo compressés en transit) ; musiques, images et polices sont reprises de l'app. Chaque fichier est téléchargé à son adresse sur dhomebarber.fr (`manifestEntries`) ; le module vérifie son empreinte, un fichier changé entre-temps (deux déploiements rapprochés) fait échouer ce téléchargement, repris à la vérification suivante.
 
 ## Décision (`decideUpdate`)
 
 1. Manifeste illisible ou `enabled: false` : rien.
-2. Même version que celle qui tourne : rien.
+2. Même version ou même contenu que ce qui tourne : rien.
 3. Version qui n'a pas démarré sur cet appareil (`dhb-ota-failed`) : jamais retéléchargée.
 4. Build natif plus ancien que `minNative` de sa plateforme : rien (l'app garde sa dernière version compatible).
 5. **On suit la version du site, même plus ancienne** (retour arrière sur Vercel), **mais jamais en dessous de la version embarquée par le build store installé** (`dhb-ota-builtin`, notée au lancement sur la version embarquée, pour ce numéro de build). Sans elle : plus récente seulement.
@@ -63,6 +65,14 @@ Conséquence voulue : le build Vercel du commit qui a servi au build store (fait
 - Le serveur reste compatible avec les apps anciennes : builds sans le module, téléphones qui n'ont pas rouvert l'app, versions bloquées par `minNative`.
 - `initLiveUpdate()` reste le premier appel de `main.jsx` : rien d'asynchrone avant `notifyAppReady()`.
 - `src/lib/liveUpdatePolicy.js` ne dépend de rien (lu par les tests en Node).
+
+## Essai sur le simulateur (14 nov. 2026)
+
+App compilée pour le simulateur iPhone 17 (iOS 26.3) avec `CURRENT_PROJECT_VERSION=22`, mesure d'audience refusée dans la copie installée. Constaté dans le journal du module (`log stream`, lignes `CapgoUpdater`) :
+
+- « Auto update is disabled », aucune requête vers Capgo ; `notifyAppReady` reçu, 11 s après le lancement au premier démarrage du simulateur (d'où `appReadyTimeout` à 30 s).
+- Version du site plus ancienne que celle de l'app installée : rien téléchargé.
+- Nouveau déploiement (87ddf2b) : téléchargement 4 s après le lancement, 38 fichiers repris de l'app (musiques, images), empreintes vérifiées (« Good checksum »), version mise en attente ; passage en arrière-plan (Réglages ouverts) puis retour : « Reloading », `notifyAppReady` de la nouvelle version, statut `success`, écran de connexion affiché normalement.
 
 ## Vérifier sur un simulateur ou un téléphone
 

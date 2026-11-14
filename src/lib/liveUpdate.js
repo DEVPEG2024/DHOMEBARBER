@@ -16,14 +16,12 @@ import { isNative, platform } from '@/lib/capacitor';
 import { reportError } from '@/lib/analytics';
 import {
   LIVE_UPDATE_MANIFEST_URL,
+  LIVE_UPDATE_VERSION_PATH,
   decideUpdate,
   manifestEntries,
   parseManifest,
-  versionTime,
+  parseVersionFile,
 } from '@/lib/liveUpdatePolicy';
-
-/** Version de ce build (`AAAAMMJJhhmmss-<commit>`), posée par vite.config.js. */
-export const BUNDLE_VERSION = import.meta.env.VITE_BUNDLE_VERSION || 'dev';
 
 const CHECK_DELAY_MS = 4000;
 const RECHECK_MS = 15 * 60 * 1000;
@@ -35,6 +33,7 @@ let started = false;
 let checking = false;
 let lastCheck = 0;
 let nativeBuild = null;
+let running = null; // { version, content } de ce qui tourne (ota/version.json de l'app)
 let builtinVersion = null;
 let failedVersions = [];
 const reported = new Set();
@@ -76,6 +75,18 @@ async function loadNativeBuild() {
   return nativeBuild;
 }
 
+// Version qui tourne : fichier servi par l'app elle-même (dossier de la version active). Les
+// fichiers de l'app peuvent arriver sans statut HTTP dans l'app iPhone (règle « status 0 ») :
+// on lit le contenu, sans exiger `ok`
+async function readRunningVersion() {
+  try {
+    const res = await fetch(LIVE_UPDATE_VERSION_PATH, { cache: 'no-store' });
+    return parseVersionFile(JSON.parse(await res.text()));
+  } catch {
+    return null;
+  }
+}
+
 // Lancement : version qui tourne, version embarquée par le build store, versions en échec
 async function noteLaunch() {
   // En premier, avant toute autre attente : c'est lui qui empêche le retour arrière automatique
@@ -85,11 +96,12 @@ async function noteLaunch() {
     currentId = bundle?.id ?? null;
   } catch { /* module absent (build store sans lui) : rien à faire */ }
   const build = await loadNativeBuild();
+  running = await readRunningVersion();
 
   // Sur la version embarquée, on la note pour ce build natif : c'est le plancher des retours
   // arrière (jamais en dessous du build store installé)
-  if (currentId === 'builtin' && versionTime(BUNDLE_VERSION)) {
-    writeJson(BUILTIN_KEY, { version: BUNDLE_VERSION, build });
+  if (currentId === 'builtin' && running) {
+    writeJson(BUILTIN_KEY, { version: running.version, build });
   }
   const saved = readJson(BUILTIN_KEY, null);
   builtinVersion = saved && saved.build === build ? saved.version : null;
@@ -125,7 +137,8 @@ async function check() {
     }
     const decision = decideUpdate({
       manifest,
-      current: BUNDLE_VERSION,
+      current: running?.version ?? null,
+      currentContent: running?.content ?? null,
       builtin: builtinVersion,
       failed: failedVersions,
       platform,

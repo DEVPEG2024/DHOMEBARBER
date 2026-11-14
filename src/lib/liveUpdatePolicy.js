@@ -2,18 +2,22 @@
 // les vérifications de bout en bout (e2e/mise-a-jour-a-distance.spec.js).
 //
 // Chaque build du site (Vercel) écrit `dist/ota/manifest.json` (plugin `liveUpdateManifest` de
-// vite.config.js) : version du build, liste des fichiers avec leur empreinte sha256, build natif
-// minimal. L'app le relit sur https://dhomebarber.fr, télécharge les seuls fichiers qui ont changé
+// vite.config.js) : version du build, empreinte du contenu, liste des fichiers avec leur empreinte
+// sha256, build natif minimal ; et `dist/ota/version.json` ({ version, content }), que l'app lit
+// sur elle-même pour savoir quelle version tourne. L'app le relit sur https://dhomebarber.fr, télécharge les seuls fichiers qui ont changé
 // (les autres sont repris de l'app installée) et passe à la nouvelle version au prochain passage
 // en arrière-plan. Détail : docs/fonctions/mises-a-jour-a-distance.md
 
 /** Seule adresse d'où l'app accepte une version : celle du site, jamais une autre. */
 export const LIVE_UPDATE_ORIGIN = 'https://dhomebarber.fr';
 export const LIVE_UPDATE_MANIFEST_URL = `${LIVE_UPDATE_ORIGIN}/ota/manifest.json`;
+/** Fichier de la version qui tourne, lu dans l'app elle-même (adresse relative). */
+export const LIVE_UPDATE_VERSION_PATH = '/ota/version.json';
 
 // `AAAAMMJJhhmmss-<commit>` : l'heure du build (UTC) d'abord, comparable comme du texte
 const VERSION_RE = /^(\d{14})-([0-9a-z]{1,12})$/;
 const HASH_RE = /^[0-9a-f]{64}$/;
+const CONTENT_RE = /^[0-9a-f]{16}$/;
 const MAX_FILES = 2000;
 
 /** Heure du build portée par une version (« 20261114093000 »), ou null. */
@@ -29,13 +33,21 @@ function safePath(path) {
   return path.split('/').every((part) => part && part !== '.' && part !== '..');
 }
 
+/** `ota/version.json` de la version qui tourne : { version, content }, ou null. */
+export function parseVersionFile(json) {
+  if (!json || typeof json !== 'object') return null;
+  if (!versionTime(json.version) || !CONTENT_RE.test(json.content)) return null;
+  return { version: json.version, content: json.content };
+}
+
 /**
  * Manifeste relu et contrôlé ; null s'il est illisible ou incomplet (l'app ne fait alors rien).
- * Forme : { format: 1, version, enabled, minNative: { ios, android }, files: [{ path, hash, size }] }
+ * Forme : { format: 1, version, content, enabled, minNative: { ios, android },
+ *           files: [{ path, hash, size }] }
  */
 export function parseManifest(json) {
   if (!json || typeof json !== 'object' || json.format !== 1) return null;
-  if (!versionTime(json.version)) return null;
+  if (!versionTime(json.version) || !CONTENT_RE.test(json.content)) return null;
   const files = Array.isArray(json.files) ? json.files : null;
   if (!files || !files.length || files.length > MAX_FILES) return null;
   const seen = new Set();
@@ -51,6 +63,7 @@ export function parseManifest(json) {
   }
   return {
     version: json.version,
+    content: json.content,
     enabled: json.enabled !== false,
     minNative,
     files: files.map((f) => ({ path: f.path, hash: f.hash })),
@@ -59,17 +72,21 @@ export function parseManifest(json) {
 
 /**
  * Faut-il télécharger la version du manifeste ?
- * - `current` : version qui tourne ; `builtin` : version embarquée par le build store installé
- *   (null si inconnue) ; `failed` : versions qui n'ont pas démarré sur cet appareil.
+ * - `current` / `currentContent` : version et empreinte du contenu de ce qui tourne ; `builtin` :
+ *   version embarquée par le build store installé (null si inconnue) ; `failed` : versions qui
+ *   n'ont pas démarré sur cet appareil.
+ * - Même contenu (déploiement sans changement de l'app, documentation par exemple) : rien.
  * - On suit la version du site, même plus ancienne (retour arrière sur Vercel), mais jamais
  *   en dessous de celle du build store : sans version connue du build store, plus récente seulement.
  * Renvoie { download: boolean, reason }.
  */
-export function decideUpdate({ manifest, current, builtin = null, failed = [], platform, nativeBuild }) {
+export function decideUpdate({ manifest, current, currentContent = null, builtin = null, failed = [], platform, nativeBuild }) {
   if (!manifest) return { download: false, reason: 'no_manifest' };
   if (!manifest.enabled) return { download: false, reason: 'disabled' };
   if (platform !== 'ios' && platform !== 'android') return { download: false, reason: 'not_native' };
-  if (manifest.version === current) return { download: false, reason: 'up_to_date' };
+  if (manifest.version === current || manifest.content === currentContent) {
+    return { download: false, reason: 'up_to_date' };
+  }
   if (failed.includes(manifest.version)) return { download: false, reason: 'failed_before' };
   const build = Number(nativeBuild);
   if (!Number.isFinite(build) || build < manifest.minNative[platform]) {
