@@ -24,6 +24,7 @@ import TextileHomeCard from '@/components/textile/TextileHomeCard';
 import SalonEventHomeCard from '@/components/salon-events/SalonEventHomeCard';
 import { TEXTILE_QUERY_KEY, fetchTextileOverview } from '@/lib/textileApi';
 import PartnersHomeCard from '@/components/partners/PartnersHomeCard';
+import NewsPollCard from '@/components/home/NewsPollCard';
 import Reveal from '@/components/motion/Reveal';
 import SnapCarousel from '@/components/motion/SnapCarousel';
 import TiltCard from '@/components/motion/TiltCard';
@@ -663,55 +664,60 @@ export default function Home() {
           </Link>
         );
 
-      case 'news':
+      case 'news': {
         if (!latestPost) return null;
-        return (
-          <div>
-            <SectionHeader title="News Gang" subtitle="Dernière actu" linkTo="/feed" />
-            <Link to="/feed">
-              <motion.div whileTap={{ scale: 0.98 }} className="glass rounded-2xl overflow-hidden cursor-pointer group relative">
-                {latestPost.image_url && (
-                  <div className="w-full aspect-[16/9] relative overflow-hidden">
-                    <img src={latestPost.image_url} alt="" className="kenburns w-full h-full object-cover" />
-                    <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent" />
-                    <div className="absolute bottom-0 left-0 right-0 p-4">
-                      <div className="flex items-center gap-2 mb-2">
-                        <span className="inline-flex items-center gap-1 bg-primary/90 backdrop-blur-sm text-primary-foreground text-[10px] font-bold px-2 py-0.5 rounded-full">
-                          <span className="live-dot text-primary-foreground !w-1.5 !h-1.5" aria-hidden="true" /> NEW
-                        </span>
-                        <span className="text-[11px] text-white/70">
-                          {latestPost.created_at ? new Date(latestPost.created_at).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' }) : ''}
-                        </span>
-                      </div>
-                      <p className="text-sm text-white font-medium leading-relaxed line-clamp-2 drop-shadow-lg">{latestPost.content}</p>
-                      <span className="inline-flex items-center gap-1 text-xs text-primary font-semibold mt-2">
-                        Voir le feed <ArrowRight className="w-3 h-3" />
-                      </span>
-                    </div>
-                  </div>
-                )}
-                {!latestPost.image_url && (
-                  <div className="p-4">
+        // Sondage : le vrai sondage du fil, avec le vote (la carte texte reste le repli)
+        const newsCard = (
+          <Link to="/feed">
+            <motion.div whileTap={{ scale: 0.98 }} className="glass rounded-2xl overflow-hidden cursor-pointer group relative">
+              {latestPost.image_url && (
+                <div className="w-full aspect-[16/9] relative overflow-hidden">
+                  <img src={latestPost.image_url} alt="" className="kenburns w-full h-full object-cover" />
+                  <div className="absolute inset-0 bg-gradient-to-t from-black/70 via-black/20 to-transparent" />
+                  <div className="absolute bottom-0 left-0 right-0 p-4">
                     <div className="flex items-center gap-2 mb-2">
-                      <span className="inline-flex items-center gap-1 bg-primary/90 text-primary-foreground text-[10px] font-bold px-2 py-0.5 rounded-full">
+                      <span className="inline-flex items-center gap-1 bg-primary/90 backdrop-blur-sm text-primary-foreground text-[10px] font-bold px-2 py-0.5 rounded-full">
                         <span className="live-dot text-primary-foreground !w-1.5 !h-1.5" aria-hidden="true" /> NEW
                       </span>
-                      <Newspaper className="w-3.5 h-3.5 text-primary" />
-                      <span className="text-[11px] text-muted-foreground">
+                      <span className="text-[11px] text-white/70">
                         {latestPost.created_at ? new Date(latestPost.created_at).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' }) : ''}
                       </span>
-                      {latestPost.author_name && <span className="text-[11px] font-medium text-foreground/70">· {latestPost.author_name}</span>}
                     </div>
-                    <p className="text-sm text-foreground leading-relaxed line-clamp-3">{latestPost.content}</p>
-                    <span className="inline-flex items-center gap-1 text-xs text-primary font-semibold mt-3">
+                    <p className="text-sm text-white font-medium leading-relaxed line-clamp-2 drop-shadow-lg">{latestPost.content}</p>
+                    <span className="inline-flex items-center gap-1 text-xs text-primary font-semibold mt-2">
                       Voir le feed <ArrowRight className="w-3 h-3" />
                     </span>
                   </div>
-                )}
-              </motion.div>
-            </Link>
+                </div>
+              )}
+              {!latestPost.image_url && (
+                <div className="p-4">
+                  <div className="flex items-center gap-2 mb-2">
+                    <span className="inline-flex items-center gap-1 bg-primary/90 text-primary-foreground text-[10px] font-bold px-2 py-0.5 rounded-full">
+                      <span className="live-dot text-primary-foreground !w-1.5 !h-1.5" aria-hidden="true" /> NEW
+                    </span>
+                    <Newspaper className="w-3.5 h-3.5 text-primary" />
+                    <span className="text-[11px] text-muted-foreground">
+                      {latestPost.created_at ? new Date(latestPost.created_at).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' }) : ''}
+                    </span>
+                    {latestPost.author_name && <span className="text-[11px] font-medium text-foreground/70">· {latestPost.author_name}</span>}
+                  </div>
+                  <p className="text-sm text-foreground leading-relaxed line-clamp-3">{latestPost.content}</p>
+                  <span className="inline-flex items-center gap-1 text-xs text-primary font-semibold mt-3">
+                    Voir le feed <ArrowRight className="w-3 h-3" />
+                  </span>
+                </div>
+              )}
+            </motion.div>
+          </Link>
+        );
+        return (
+          <div>
+            <SectionHeader title="News Gang" subtitle="Dernière actu" linkTo="/feed" />
+            {latestPost.kind === 'poll' ? <NewsPollCard post={latestPost} fallback={newsCard} /> : newsCard}
           </div>
         );
+      }
 
       case 'services':
         return (

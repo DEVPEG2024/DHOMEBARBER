@@ -226,6 +226,52 @@ async function runOnce(set, key, fn) {
 const reactionFields = (it) => ({ reactions: it.reactions || {}, reactions_total: it.reactions_total || 0, my_reaction: it.my_reaction || null });
 
 /**
+ * Voter à un sondage du fil v2, depuis le fil ou l'accueil : le vote s'affiche tout de suite dans
+ * tous les caches du fil (`updateFeedItem`), le serveur confirme derrière ; refus → retour à l'état
+ * d'avant et toast. Un vote à la fois par sondage. `onGone(id)` : publication supprimée entre-temps
+ * (404), à retirer de l'écran.
+ */
+export function usePollVote(onGone) {
+  const { user } = useAuth();
+  const qc = useQueryClient();
+  const v2 = useFeedV2Query().data === true;
+  const goneRef = useRef(onGone);
+  goneRef.current = onGone;
+  const busy = useRef(new Set());
+
+  return useCallback((item, optionId) => {
+    if (!item || !user || !v2 || !item.poll) return Promise.resolve(false);
+    return runOnce(busy.current, `vote:${item.id}`, async () => {
+      let before;
+      updateFeedItem(qc, item.id, (it) => {
+        if (before === undefined) before = it.poll;
+        return applyVote(it, optionId);
+      });
+      try {
+        const r = await votePoll(item.id, optionId);
+        if (r?.poll) updateFeedItem(qc, item.id, (it) => ({ ...it, poll: r.poll }));
+        return true;
+      } catch (err) {
+        const prev = before === undefined ? item.poll : before;
+        updateFeedItem(qc, item.id, (it) => ({ ...it, poll: prev }));
+        if (err?.status === 409 || err?.data?.code === 'poll_closed') {
+          // Sondage terminé entre-temps : les résultats finaux s'affichent
+          updateFeedItem(qc, item.id, (it) => (it.poll ? { ...it, poll: { ...it.poll, closed: true } } : it));
+          qc.invalidateQueries({ queryKey: FEED_KEYS.post(item.id) });
+          toast(feedErrorText(err, 'Ce sondage est terminé'));
+        } else if (err?.status === 404) {
+          goneRef.current?.(item.id);
+          toast("Cette publication n'existe plus");
+        } else {
+          toast.error(feedErrorText(err, "Impossible d'enregistrer ton vote"));
+        }
+        return false;
+      }
+    });
+  }, [qc, user, v2]);
+}
+
+/**
  * @param {'all'|'salon'|'looks'|'polls'} filter
  * @param {{ focusId?: string|null, onGone?: (id: string) => void }} [opts]
  *   `focusId` : publication montrée seule en tête (`?post=<id>`) ; `onGone` : appelée quand une
@@ -350,36 +396,7 @@ export function useFeed(filter = 'all', { focusId = null, onGone = null } = {}) 
     });
   }, [qc, user, v2, legacy, oldReact, dropItem]);
 
-  const vote = useCallback((item, optionId) => {
-    if (!item || !user || !v2 || !item.poll) return Promise.resolve(false);
-    return runOnce(busy.current, `vote:${item.id}`, async () => {
-      let before;
-      updateFeedItem(qc, item.id, (it) => {
-        if (before === undefined) before = it.poll;
-        return applyVote(it, optionId);
-      });
-      try {
-        const r = await votePoll(item.id, optionId);
-        if (r?.poll) updateFeedItem(qc, item.id, (it) => ({ ...it, poll: r.poll }));
-        return true;
-      } catch (err) {
-        const prev = before === undefined ? item.poll : before;
-        updateFeedItem(qc, item.id, (it) => ({ ...it, poll: prev }));
-        if (err?.status === 409 || err?.data?.code === 'poll_closed') {
-          // Sondage terminé entre-temps : les résultats finaux s'affichent
-          updateFeedItem(qc, item.id, (it) => (it.poll ? { ...it, poll: { ...it.poll, closed: true } } : it));
-          qc.invalidateQueries({ queryKey: FEED_KEYS.post(item.id) });
-          toast(feedErrorText(err, 'Ce sondage est terminé'));
-        } else if (err?.status === 404) {
-          dropItem(item.id);
-          toast("Cette publication n'existe plus");
-        } else {
-          toast.error(feedErrorText(err, "Impossible d'enregistrer ton vote"));
-        }
-        return false;
-      }
-    });
-  }, [qc, user, v2, dropItem]);
+  const vote = usePollVote(dropItem);
 
   // Appelée après la confirmation de la carte ; `true` si la publication n'existe plus
   const remove = useCallback(async (item) => {
