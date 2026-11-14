@@ -66,7 +66,7 @@ Conséquence voulue : le build Vercel du commit qui a servi au build store (fait
 - `initLiveUpdate()` reste le premier appel de `main.jsx` : rien d'asynchrone avant `notifyAppReady()`.
 - `src/lib/liveUpdatePolicy.js` ne dépend de rien (lu par les tests en Node).
 
-## Essai sur le simulateur (14 nov. 2026)
+## Essai sur le simulateur iPhone et l'émulateur Android (14 nov. 2026)
 
 App compilée pour le simulateur iPhone 17 (iOS 26.3) avec `CURRENT_PROJECT_VERSION=22`, mesure d'audience refusée dans la copie installée. Constaté dans le journal du module (`log stream`, lignes `CapgoUpdater`) :
 
@@ -75,6 +75,9 @@ App compilée pour le simulateur iPhone 17 (iOS 26.3) avec `CURRENT_PROJECT_VERS
 - Nouveau déploiement (87ddf2b) : téléchargement 4 s après le lancement, 38 fichiers repris de l'app (musiques, images), empreintes vérifiées (« Good checksum »), version mise en attente ; passage en arrière-plan (Réglages ouverts) puis retour : « Reloading », `notifyAppReady` de la nouvelle version, statut `success`, écran de connexion affiché normalement.
 - Déploiement suivant (cc66486, version sortie du code) : reçu de la même façon par l'app qui tournait sur 87ddf2b ; au lancement d'après, la nouvelle logique lit `ota/version.json`, même contenu que le site : rien téléchargé. Une version reçue survit à l'arrêt de l'app.
 - Vercel et un build local du même commit donnent le même `content` (cf7289376c1ece5c pour cc66486) : après l'installation d'un build store, le site du même commit ne fait rien retélécharger.
+- Déploiement de documentation seule (3c462fd, même contenu) : l'iPhone n'a rien téléchargé.
+- **Android** (émulateur Pixel 8, build debug en versionCode 23 provisoire, `content` faussé exprès dans la copie de test) : version du site plus ancienne que l'app → rien ; après 3c462fd → « Download succeeded », « Setting next active id » ; bouton d'accueil puis retour : « Reloading », « Updated to bundle: 20261114113717-3c462fd », `notifyAppReady` reçu, écran de connexion normal. JDK : celui d'Android Studio (`JAVA_HOME="/Applications/Android Studio.app/Contents/jbr/Contents/Home"`).
+- Ensuite : apps de test désinstallées, `npm run build && npx cap sync` pour remettre des copies propres dans `ios/` et `android/`, versionCode 22 et build iOS 21 inchangés.
 
 ## Vérifier sur un simulateur ou un téléphone
 
