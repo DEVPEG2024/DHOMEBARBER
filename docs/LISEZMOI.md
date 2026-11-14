@@ -36,6 +36,7 @@ Les fichiers de `fonctions/` et `historique/` (sauf `restes-a-faire.md`) reprenn
 | `snap-essayage.md` | filtres Snap, essayage couleur |
 | `interface-accueil-animations.md` | accueil, animations, fenêtres, défilement, gyroscope |
 | `natif-ios-android.md` | Capacitor, publication Android, archive iOS, clavier, langue |
+| `mises-a-jour-a-distance.md` | mises à jour des apps sans passer par les stores (module Capgo sans son service, manifeste écrit à chaque build) |
 
 ## `historique/`
 

@@ -7,6 +7,11 @@ import { initNativePush, addNotification, getBadgeCount, syncServiceWorkerNotifi
 import { reloadOnceForStaleChunk } from '@/lib/chunkReload'
 import { startMotionPermission } from '@/lib/motion'
 import { initErrorReporting } from '@/lib/analytics'
+import { initLiveUpdate } from '@/lib/liveUpdate'
+
+// Apps : confirme au module de mise à jour à distance que cette version démarre (sinon il revient
+// à la précédente), puis cherche une version plus récente sur dhomebarber.fr. Sans effet sur le site
+initLiveUpdate()
 
 // Erreurs et promesses non gérées : remontées dans Admin → Trafic (« Erreurs de l'app »), dès avant
 // le premier affichage

@@ -34,6 +34,23 @@ const config: CapacitorConfig = {
       resize: 'native',
       resizeOnFullScreen: true,
     },
+    // Mises à jour à distance (src/lib/liveUpdate.js, docs/fonctions/mises-a-jour-a-distance.md) :
+    // le module est piloté par l'app seule, la version vient de dhomebarber.fr. Rien ne part chez
+    // Capgo : vérification automatique coupée, statistiques coupées (`statsUrl` vide), aucun canal.
+    // Ne jamais appeler getLatest, setChannel ni triggerUpdateCheck (ils parleraient à Capgo).
+    CapacitorUpdater: {
+      autoUpdate: false,
+      statsUrl: '',
+      // Un nouveau build store efface les versions téléchargées : l'app repart de la sienne
+      resetWhenUpdate: true,
+      // Une version qui ne confirme pas son démarrage en 15 s est annulée (retour à la précédente)
+      appReadyTimeout: 15000,
+      responseTimeout: 30,
+      autoDeleteFailed: true,
+      autoDeletePrevious: true,
+      // Après le passage à une nouvelle version, l'app rouvre à la même page
+      keepUrlPathAfterReload: true,
+    },
   },
 };
 

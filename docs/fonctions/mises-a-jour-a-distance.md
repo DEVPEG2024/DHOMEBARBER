@@ -1,0 +1,72 @@
+# Mises à jour à distance des apps (14 nov. 2026)
+
+> Demande du propriétaire, 14 nov. 2026 : « installer expo.dev pour que les clients ne fassent plus jamais de mise à jour de l'app et que ça se fasse automatiquement ». Expo (EAS Update) ne marche qu'avec une app React Native ; la nôtre est en Capacitor (React + Vite dans une WebView). L'équivalent pour Capacitor est le module libre `@capgo/capacitor-updater` (licence MPL-2.0), utilisé ici **sans le service payant Capgo** : la version vient de dhomebarber.fr.
+
+## Ce que ça change
+
+- Chaque déploiement du site (push sur `main` → Vercel) arrive aussi dans les apps iOS et Android qui ont le module (**à partir d'iOS build 22 et Android versionCode 23**), sans passer par les stores.
+- L'app vérifie au lancement (4 s après) puis au retour au premier plan (15 min au moins entre deux vérifications). Elle ne télécharge que les fichiers qui ont changé (les autres sont repris de l'app installée, comparés par empreinte sha256). Elle passe à la nouvelle version **au prochain passage en arrière-plan ou au prochain lancement**, jamais pendant que la personne se sert de l'app, et rouvre à la même page.
+- Ce qui demande **toujours** un build store : tout ce qui est natif. Nouveau module Capacitor ou mise à jour d'un module, `capacitor.config.ts` (copié dans le projet natif au `cap sync`), `Info.plist`, `AndroidManifest.xml`, `AppDelegate.swift`, permissions, icône, écran de lancement, nom de l'app, version de Capacitor. Une app sans le module (iOS ≤ build 21, Android ≤ code 22) ne change qu'avec le store, comme avant.
+
+## Où est quoi
+
+| Fichier | Rôle |
+|---|---|
+| `vite.config.js` | version du build (`AAAAMMJJhhmmss-<commit>`, injectée dans le code par `import.meta.env.VITE_BUNDLE_VERSION`), plugin `liveUpdateManifest` qui écrit `dist/ota/manifest.json` après le build, constante `LIVE_UPDATE_MIN_NATIVE` |
+| `src/lib/liveUpdatePolicy.js` | règles pures : adresse du site, lecture et contrôle du manifeste (`parseManifest`), décision (`decideUpdate`), liste pour le module (`manifestEntries`) |
+| `src/lib/liveUpdate.js` | branchement natif : `notifyAppReady`, version embarquée notée, versions en échec, vérification, téléchargement, `next` |
+| `src/main.jsx` | `initLiveUpdate()` tout en haut, avant le reste (sans effet sur le site) |
+| `capacitor.config.ts` | réglages du module : `autoUpdate: false`, `statsUrl: ''`, `resetWhenUpdate`, `appReadyTimeout: 15000`, `keepUrlPathAfterReload` |
+| `vercel.json` | `/ota/*` sans cache et lisible depuis l'app (`Access-Control-Allow-Origin: *`) |
+| `e2e/mise-a-jour-a-distance.spec.js` | manifeste servi (empreintes, fichiers chargés par `index.html`, même version que le code), règle de décision, site qui ne le demande jamais |
+| `ios/App/App/PrivacyInfo.xcprivacy` (hors git) | `UserDefaults` `CA92.1` et `DiskSpace` `E174.1` ajoutés pour le module (14 nov. 2026), à côté de `FileTimestamp` `C617.1` |
+
+## Le manifeste
+
+`https://dhomebarber.fr/ota/manifest.json`, réécrit à chaque build :
+
+```json
+{ "format": 1, "version": "20261114110617-94b13a2", "builtAt": "…", "enabled": true,
+  "minNative": { "ios": 22, "android": 23 },
+  "files": [{ "path": "index.html", "hash": "<sha256>", "size": 1179 }, …] }
+```
+
+Tous les fichiers de `dist/` sauf `ota/` et les fichiers cachés. Chaque fichier est téléchargé à son adresse sur dhomebarber.fr (`manifestEntries`) ; le module vérifie son empreinte, un fichier changé entre-temps (deux déploiements rapprochés) fait échouer ce téléchargement, repris à la vérification suivante.
+
+## Décision (`decideUpdate`)
+
+1. Manifeste illisible ou `enabled: false` : rien.
+2. Même version que celle qui tourne : rien.
+3. Version qui n'a pas démarré sur cet appareil (`dhb-ota-failed`) : jamais retéléchargée.
+4. Build natif plus ancien que `minNative` de sa plateforme : rien (l'app garde sa dernière version compatible).
+5. **On suit la version du site, même plus ancienne** (retour arrière sur Vercel), **mais jamais en dessous de la version embarquée par le build store installé** (`dhb-ota-builtin`, notée au lancement sur la version embarquée, pour ce numéro de build). Sans elle : plus récente seulement.
+
+Conséquence voulue : le build Vercel du commit qui a servi au build store (fait avant lui) n'est pas retéléchargé ; le déploiement suivant l'est.
+
+## Sécurité, retour arrière, coupure
+
+- Seule source acceptée : `https://dhomebarber.fr` (constante, jamais lue ailleurs). Pas de signature en plus du HTTPS : qui peut déployer sur Vercel peut déjà changer le site.
+- **Version cassée qui ne démarre pas** : `notifyAppReady()` n'est pas appelé dans les 15 s, le module revient seul à la version précédente ; au lancement suivant, `getFailedUpdate()` la note dans `dhb-ota-failed` et l'erreur remonte dans Admin → Trafic → « Erreurs de l'app » (source `live-update`).
+- **Version qui démarre mais avec un défaut** : corriger et pousser (nouvelle version), ou revenir en arrière sur Vercel (les apps suivent, pas en dessous de leur build store).
+- **Coupure d'urgence** : variable Vercel `LIVE_UPDATE=off` puis redéploiement → manifeste `enabled: false`, les apps gardent ce qu'elles ont. La retirer et redéployer pour reprendre.
+- Un nouveau build store efface les versions téléchargées (`resetWhenUpdate`) : l'app repart de la sienne.
+
+## Données et stores
+
+- **Rien ne part chez Capgo** : `autoUpdate: false` (aucune vérification chez eux), `statsUrl: ''` (ni statistiques ni suivi des plantages, vérifié dans le code natif : chaque envoi est gardé par `statsUrl` non vide), aucun canal. Ne jamais appeler `getLatest`, `setChannel`, `triggerUpdateCheck` ni `getBundleDownloadSize` (ils parleraient à Capgo). Aucune donnée nouvelle collectée : étiquettes de confidentialité inchangées.
+- **Apple** : le code interprété (JavaScript) téléchargé est admis tant qu'il ne change pas l'objet de l'app (contrat développeur, et règle 2.5.2 lue avec lui). Corrections, retouches et évolutions des écrans existants passent à distance. **Une grosse fonction nouvelle (nouveau jeu, nouvel espace) passe toujours par un envoi aux stores avec sa description dans les notes de revue** (règle 2.5.19 du projet) : la garder derrière un drapeau `features.*` éteint jusqu'à l'approbation.
+- **Google Play** : le JavaScript exécuté dans la WebView est explicitement hors de l'interdiction de télécharger du code.
+
+## Règles
+
+- `LIVE_UPDATE_MIN_NATIVE` (vite.config.js) monte **dans le même commit** que tout changement qui exige un nouveau build store, aux numéros de ce build.
+- Le serveur reste compatible avec les apps anciennes : builds sans le module, téléphones qui n'ont pas rouvert l'app, versions bloquées par `minNative`.
+- `initLiveUpdate()` reste le premier appel de `main.jsx` : rien d'asynchrone avant `notifyAppReady()`.
+- `src/lib/liveUpdatePolicy.js` ne dépend de rien (lu par les tests en Node).
+
+## Vérifier sur un simulateur ou un téléphone
+
+1. Build store (ou simulateur) avec le module, numéro de build ≥ `minNative`.
+2. Pousser un commit (un déploiement suffit : la version change à chaque build).
+3. Relancer l'app : 4 s plus tard le téléchargement part. Passer l'app en arrière-plan, la rouvrir : nouvelle version.
+4. Contrôle : dossier de données de l'app (`xcrun simctl get_app_container <udid> fr.dhomebarber.app data`) → `Library/NoCloud/ionic_built_snapshots/` contient la version téléchargée.
