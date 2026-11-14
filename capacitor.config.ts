@@ -43,8 +43,10 @@ const config: CapacitorConfig = {
       statsUrl: '',
       // Un nouveau build store efface les versions téléchargées : l'app repart de la sienne
       resetWhenUpdate: true,
-      // Une version qui ne confirme pas son démarrage en 15 s est annulée (retour à la précédente)
-      appReadyTimeout: 15000,
+      // Une version qui ne confirme pas son démarrage en 30 s est annulée (retour à la précédente).
+      // 30 s et pas 15 : premier lancement mesuré à 11 s sur le simulateur (14 nov. 2026), une
+      // bonne version ne doit jamais être annulée sur un téléphone lent
+      appReadyTimeout: 30000,
       responseTimeout: 30,
       autoDeleteFailed: true,
       autoDeletePrevious: true,

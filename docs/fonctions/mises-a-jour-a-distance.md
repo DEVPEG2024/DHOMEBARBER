@@ -16,7 +16,7 @@
 | `src/lib/liveUpdatePolicy.js` | règles pures : adresse du site, lecture et contrôle du manifeste (`parseManifest`), décision (`decideUpdate`), liste pour le module (`manifestEntries`) |
 | `src/lib/liveUpdate.js` | branchement natif : `notifyAppReady`, version embarquée notée, versions en échec, vérification, téléchargement, `next` |
 | `src/main.jsx` | `initLiveUpdate()` tout en haut, avant le reste (sans effet sur le site) |
-| `capacitor.config.ts` | réglages du module : `autoUpdate: false`, `statsUrl: ''`, `resetWhenUpdate`, `appReadyTimeout: 15000`, `keepUrlPathAfterReload` |
+| `capacitor.config.ts` | réglages du module : `autoUpdate: false`, `statsUrl: ''`, `resetWhenUpdate`, `appReadyTimeout: 30000`, `keepUrlPathAfterReload` |
 | `vercel.json` | `/ota/*` sans cache et lisible depuis l'app (`Access-Control-Allow-Origin: *`) |
 | `e2e/mise-a-jour-a-distance.spec.js` | manifeste servi (empreintes, fichiers chargés par `index.html`, même version que le code), règle de décision, site qui ne le demande jamais |
 | `ios/App/App/PrivacyInfo.xcprivacy` (hors git) | `UserDefaults` `CA92.1` et `DiskSpace` `E174.1` ajoutés pour le module (14 nov. 2026), à côté de `FileTimestamp` `C617.1` |
@@ -46,7 +46,7 @@ Conséquence voulue : le build Vercel du commit qui a servi au build store (fait
 ## Sécurité, retour arrière, coupure
 
 - Seule source acceptée : `https://dhomebarber.fr` (constante, jamais lue ailleurs). Pas de signature en plus du HTTPS : qui peut déployer sur Vercel peut déjà changer le site.
-- **Version cassée qui ne démarre pas** : `notifyAppReady()` n'est pas appelé dans les 15 s, le module revient seul à la version précédente ; au lancement suivant, `getFailedUpdate()` la note dans `dhb-ota-failed` et l'erreur remonte dans Admin → Trafic → « Erreurs de l'app » (source `live-update`).
+- **Version cassée qui ne démarre pas** : `notifyAppReady()` n'est pas appelé dans les 30 s (11 s mesurées au premier lancement sur le simulateur), le module revient seul à la version précédente ; au lancement suivant, `getFailedUpdate()` la note dans `dhb-ota-failed` et l'erreur remonte dans Admin → Trafic → « Erreurs de l'app » (source `live-update`).
 - **Version qui démarre mais avec un défaut** : corriger et pousser (nouvelle version), ou revenir en arrière sur Vercel (les apps suivent, pas en dessous de leur build store).
 - **Coupure d'urgence** : variable Vercel `LIVE_UPDATE=off` puis redéploiement → manifeste `enabled: false`, les apps gardent ce qu'elles ont. La retirer et redéployer pour reprendre.
 - Un nouveau build store efface les versions téléchargées (`resetWhenUpdate`) : l'app repart de la sienne.
