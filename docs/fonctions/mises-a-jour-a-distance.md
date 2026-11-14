@@ -73,6 +73,8 @@ App compilée pour le simulateur iPhone 17 (iOS 26.3) avec `CURRENT_PROJECT_VERS
 - « Auto update is disabled », aucune requête vers Capgo ; `notifyAppReady` reçu, 11 s après le lancement au premier démarrage du simulateur (d'où `appReadyTimeout` à 30 s).
 - Version du site plus ancienne que celle de l'app installée : rien téléchargé.
 - Nouveau déploiement (87ddf2b) : téléchargement 4 s après le lancement, 38 fichiers repris de l'app (musiques, images), empreintes vérifiées (« Good checksum »), version mise en attente ; passage en arrière-plan (Réglages ouverts) puis retour : « Reloading », `notifyAppReady` de la nouvelle version, statut `success`, écran de connexion affiché normalement.
+- Déploiement suivant (cc66486, version sortie du code) : reçu de la même façon par l'app qui tournait sur 87ddf2b ; au lancement d'après, la nouvelle logique lit `ota/version.json`, même contenu que le site : rien téléchargé. Une version reçue survit à l'arrêt de l'app.
+- Vercel et un build local du même commit donnent le même `content` (cf7289376c1ece5c pour cc66486) : après l'installation d'un build store, le site du même commit ne fait rien retélécharger.
 
 ## Vérifier sur un simulateur ou un téléphone
 

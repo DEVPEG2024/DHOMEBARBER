@@ -6,7 +6,7 @@
 
 ## À faire dès que possible (actions datées)
 
-- **Mises à jour à distance des apps** (14 nov. 2026) : code en ligne sur le site, sans effet tant qu'aucun build ne l'embarque. Reste : envoi aux stores iOS build 22 / Android code 23 sur feu vert (`PrivacyInfo.xcprivacy` déjà complété dans `ios/`), puis essai réel sur un iPhone et un Android : pousser un commit, relancer l'app, passer en arrière-plan, vérifier la nouvelle version. Les clients sur un build plus ancien font encore cette dernière mise à jour par le store. Source : `docs/fonctions/mises-a-jour-a-distance.md`.
+- **Mises à jour à distance des apps** (14 nov. 2026) : code en ligne sur le site, sans effet tant qu'aucun build ne l'embarque ; cycle complet vérifié sur le simulateur iPhone le 14 nov. 2026 (téléchargement, passage en arrière-plan, nouvelle version, rien pour un déploiement sans changement). Reste : envoi aux stores iOS build 22 / Android code 23 sur feu vert (`PrivacyInfo.xcprivacy` déjà complété dans `ios/`), puis essai réel sur un iPhone et un Android : pousser un commit, relancer l'app, passer en arrière-plan, vérifier la nouvelle version. Les clients sur un build plus ancien font encore cette dernière mise à jour par le store. Source : `docs/fonctions/mises-a-jour-a-distance.md`.
 
 - **Ajouter au calendrier dans les apps** (21 oct. 2026) : « Calendrier Apple » (iPhone) et « Autre agenda » (Android) n'arrivent qu'avec le build iOS 16 / code Android 17. L'essayer sur un vrai iPhone et un vrai Android avec ce build : tap → Safari → fiche « Ajouter » ; Android → fichier téléchargé puis ouvert par l'agenda. Seul Safari a été vérifié (simulateur iPhone), pas le tap dans l'app native. Source : `docs/fonctions/reservation-rendez-vous.md`.
 
