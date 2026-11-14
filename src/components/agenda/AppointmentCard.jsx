@@ -1,6 +1,6 @@
 import React, { useEffect, useState } from 'react';
 import { Coffee, Zap, Check, X, UserX, Euro, ShoppingBag } from 'lucide-react';
-import { needsClosing, isCancelledLike, START_HOUR, END_HOUR, STATUS_META, minutesToTime } from './agendaUtils';
+import { needsClosing, isCancelledLike, appointmentNote, START_HOUR, END_HOUR, STATUS_META, minutesToTime } from './agendaUtils';
 import { agendaClientName, guestOf, staffClientLabel } from '@/lib/guest';
 import { SUBSCRIPTION_VISITS, useSubscriptionsFeature } from '@/lib/subscriptions';
 
@@ -16,7 +16,7 @@ const activate = (fn) => ({
 // Appui long au doigt = déplacer la carte : pas de bulle « Copier / Rechercher » d'iOS
 const NO_CALLOUT = { WebkitTouchCallout: 'none', WebkitUserSelect: 'none', userSelect: 'none' };
 
-function describe(apt, hasProducts = false) {
+function describe(apt, hasProducts = false, note = '') {
   const services = apt.services?.map((s) => s.name).filter(Boolean).join(' + ');
   return [
     `${apt.start_time}${apt.end_time ? ` – ${apt.end_time}` : ''}`,
@@ -26,6 +26,7 @@ function describe(apt, hasProducts = false) {
     apt.employee_name,
     STATUS_META[apt.status]?.label,
     hasProducts ? 'Produit à remettre' : null,
+    note ? `Note : ${note.length > 140 ? `${note.slice(0, 140)}…` : note}` : null,
   ].filter(Boolean).join(' · ');
 }
 
@@ -57,13 +58,14 @@ export function AppointmentCard({ apt, style, color, showBarber = false, dense =
   const accent = apt.status === 'pending' ? '#facc15' : cancelled ? '#f87171' : color;
   const twoLines = height >= (dense ? 40 : 36);
   const threeLines = height >= (dense ? 58 : 52);
+  const note = appointmentNote(apt);
 
   return (
     <div
       data-block
       {...activate(() => onSelect(apt))}
       {...dragProps}
-      title={describe(apt, hasProducts)}
+      title={describe(apt, hasProducts, note)}
       className={`absolute rounded-md overflow-hidden ${dragProps?.onMouseDown ? 'cursor-grab active:cursor-grabbing' : 'cursor-pointer'} transition-[filter,box-shadow,opacity] hover:brightness-110 hover:shadow-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-primary ${toClose ? 'ring-1 ring-amber-400/80' : ''}`}
       style={{
         ...style,
@@ -77,8 +79,14 @@ export function AppointmentCard({ apt, style, color, showBarber = false, dense =
         zIndex: toClose ? 12 : 10,
       }}
     >
+      {/* Note du client ou de l'équipe, à lire dans la fiche : dans le coin, donc visible même sur
+          une carte de 15 min ou une colonne étroite de la vue Semaine */}
+      {note && (
+        <span role="img" aria-label="Note sur le rendez-vous"
+          className={`absolute ${dense ? 'top-0.5 right-0.5' : 'top-1 right-1'} w-2 h-2 rounded-full bg-yellow-400 ring-1 ring-black/40`} />
+      )}
       <div className={`h-full ${dense ? 'px-1 py-0.5' : 'px-1.5 py-1'} flex flex-col min-w-0`}>
-        <div className="flex items-center gap-1 min-w-0">
+        <div className={`flex items-center gap-1 min-w-0 ${note ? 'pr-2.5' : ''}`}>
           <span className={`${dense ? 'text-[9px]' : 'text-[10px]'} font-bold tabular-nums shrink-0`} style={{ color: accent }}>
             {apt.start_time}
           </span>

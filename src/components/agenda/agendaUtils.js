@@ -125,6 +125,23 @@ export function isUnclaimedLastMinute(apt) {
     || (!apt.client_email && apt.client_name === 'Last Minute');
 }
 
+// ─── Notes ───
+// Repères écrits par l'app ou le serveur dans `internal_notes`, qui ne sont pas des notes pour le
+// barber : last minute repris (ancien texte « last_minute » compris), Last Minute automatique
+// (AUTO_NOTE de lib/lastMinuteAuto.js, AUTO_LAST_MINUTE_NOTE de dashboardStats.js qui importe ce
+// fichier), déplacement par le client (MOVED_BY_CLIENT_NOTE de routes/entities.js), carte cadeau
+// (`giftCardNoteTag`).
+const NOTE_MARKERS = [/\[?last_minute\]?/g, /Créneau libre publié automatiquement/g, /\(déplacé par le client\)/g, /\[Carte cadeau [^\]]*\]/g];
+
+/**
+ * Note écrite par une personne sur le rendez-vous : celle du client à la réservation, puis celle
+ * de l'équipe sans les repères automatiques. Chaîne vide sans note (pastille jaune de la carte).
+ */
+export function appointmentNote(apt) {
+  const team = NOTE_MARKERS.reduce((text, marker) => text.replace(marker, ' '), String(apt?.internal_notes || ''));
+  return [apt?.notes, team].map((text) => String(text || '').replace(/\s+/g, ' ').trim()).filter(Boolean).join(' · ');
+}
+
 /**
  * Instant réel (ms) de la fin d'un rendez-vous, l'heure saisie étant celle du salon (Paris),
  * quel que soit le fuseau de l'appareil. À comparer à `Date.now()` ; `null` si la date est invalide.
