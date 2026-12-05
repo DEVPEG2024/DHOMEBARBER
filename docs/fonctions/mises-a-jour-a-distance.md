@@ -82,6 +82,15 @@ App compilée pour le simulateur iPhone 17 (iOS 26.3) avec `CURRENT_PROJECT_VERS
 ## Vérifier sur un simulateur ou un téléphone
 
 1. Build store (ou simulateur) avec le module, numéro de build ≥ `minNative`.
-2. Pousser un commit (un déploiement suffit : la version change à chaque build).
+2. Pousser un changement de l'app (un déploiement sans changement de l'app ne déclenche rien : même `content`).
 3. Relancer l'app : 4 s plus tard le téléchargement part. Passer l'app en arrière-plan, la rouvrir : nouvelle version.
 4. Contrôle : dossier de données de l'app (`xcrun simctl get_app_container <udid> fr.dhomebarber.app data`) → `Library/NoCloud/ionic_built_snapshots/` contient la version téléchargée.
+
+## En production (constat du 5 déc. 2026)
+
+- iOS 1.0.14 (build 22) et Android 1.0.22 (code 23) en ligne depuis le 15 nov. 2026 au matin. Mesure d'audience du 14 nov. au 5 déc. : 309 appareils iOS en 1.0.14 et 139 Android en 1.0.22 (autres versions : 69 iOS en 1.0.13, 21 Android en 1.0.21, quelques anciennes).
+- Version servie : `20261114132046-6edbdab` (contenu `39aa7b51e381f0dc`), différente de celle des builds store (`cf7289376c1ece5c`, 3c52a7d) : elle porte le sondage de l'accueil (5f81bfa), poussé après les builds. Chaque appareil à jour a donc dû la recevoir à distance. Aucun déploiement de l'app depuis.
+- Erreurs `live-update` remontées en trois semaines : une seule, Android 1.0.22, le 17 nov. (« Failed to download from: manifest.json », téléchargement raté, repris aux vérifications suivantes). Aucune version annulée.
+- **Pas de preuve par appareil** : rien n'est collecté sur la version reçue (choix de départ). Vercel ne détaille les requêtes par adresse qu'avec l'option payante Observability Plus (non prise). Essai du binaire de production refusé : téléchargement de `bundletool` bloqué par les permissions ; APK release reconstruite à l'identique (contenu web identique au `.aab` du store, sauf `native-bridge.js` ajouté à la compilation), mais l'émulateur Pixel 8 réclamait l'autorisation de débogage à l'écran, impossible à valider sans fenêtre (touches et touchers de la console sans effet).
+- Contrôle simple sur un vrai téléphone : quand la dernière actu du fil est un sondage, l'accueil des apps à jour montre le vrai sondage avec ses boutons (code arrivé à distance) ; la 1.0.14 / 1.0.22 d'origine montrait « 📊 Sondage : … » en texte.
+
