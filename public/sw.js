@@ -160,6 +160,8 @@ self.addEventListener('fetch', (event) => {
           const isAppIndex = response.ok
             && !response.redirected
             && !/\.[a-z0-9]+$/i.test(url.pathname.replace(/\/index\.html$/, '/'))
+            // pages fixes servies sans extension par vercel.json (/app → app.html, /concours → concours.html)
+            && !/^\/(app|concours)\/?$/i.test(url.pathname)
             && (response.headers.get('content-type') || '').includes('text/html');
           if (isAppIndex) {
             const clone = response.clone();
