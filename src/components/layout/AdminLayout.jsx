@@ -14,6 +14,7 @@ import { useQuery } from '@tanstack/react-query';
 import { api } from '@/api/apiClient';
 import { useCoupeEnabled } from '@/lib/coupe/coupeApi';
 import { useSubscriptionsFeature } from '@/lib/subscriptions';
+import { useContestFeature } from '@/lib/contest';
 
 // All nav items with their default category
 const allNavItems = [
@@ -60,6 +61,9 @@ const allNavItems = [
   { path: '/admin/my-notifications', icon: Bell, label: 'Mes notifications', barberOnly: true, alwaysShow: true, category: 'Mon espace' },
   { path: '/admin/stats', icon: BarChart3, label: 'Statistiques', perm: 'stats', category: 'Analyse' },
   { path: '/admin/feed', icon: Newspaper, label: 'New\'sGang', alwaysShow: true, category: 'Divers' },
+  // Jeu concours (6 déc. 2026, docs/fonctions/concours-contrat.md) : réglages, participants, tirage en
+  // direct ; admin seulement, cachée tant que le serveur ne l'ouvre pas (`features.contest`, CONTEST=off)
+  { path: '/admin/concours', icon: Gift, label: 'Concours', adminOnly: true, category: 'Divers', contest: true },
   { path: '/admin/events', icon: PartyPopper, label: 'Privatisations', adminOnly: true, category: 'Divers' },
   // Événements organisés par le salon (invitations ciblées, RSVP) : distincts des privatisations demandées par les clients
   { path: '/admin/salon-events', icon: Sparkles, label: 'Événements du salon', adminOnly: true, category: 'Divers' },
@@ -162,10 +166,11 @@ export default function AdminLayout() {
   // La Coupe du Gang : entrée de menu seulement quand le jeu est ouvert (drapeau du serveur)
   const coupeOn = useCoupeEnabled();
   const subscriptionsOn = useSubscriptionsFeature();
+  const { enabled: contestOn } = useContestFeature();
 
   // Filter items by role/permissions
   const filteredItems = useMemo(() => {
-    const items = allNavItems.filter(item => (!item.coupe || coupeOn) && (!item.subscriptions || subscriptionsOn));
+    const items = allNavItems.filter(item => (!item.coupe || coupeOn) && (!item.subscriptions || subscriptionsOn) && (!item.contest || contestOn));
     if (!user || user.role === 'admin') {
       return items.filter(item => !item.barberOnly);
     }
@@ -175,7 +180,7 @@ export default function AdminLayout() {
       if (item.alwaysShow || item.barberOnly) return true;
       return perms.includes(item.perm);
     });
-  }, [user, coupeOn, subscriptionsOn]);
+  }, [user, coupeOn, subscriptionsOn, contestOn]);
 
   // Build default flat list
   const defaultFlatList = useMemo(() => buildDefaultFlatList(filteredItems), [filteredItems]);

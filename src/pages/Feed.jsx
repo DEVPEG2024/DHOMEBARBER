@@ -13,9 +13,14 @@
  * Adresse : `?post=<id>` montre cette publication en tête, entourée (`&comments=1` ouvre ses
  * commentaires) ; `?compose=look&visit=<id>` ouvre le composeur en « Mon look » sur cette visite
  * (push « Ta coupe est toute fraîche »). Les paramètres sont retirés de l'adresse une fois lus.
+ *
+ * Jeu concours (docs/fonctions/concours-contrat.md, section 6) : fiche épinglée sous l'en-tête
+ * quand le serveur montre un concours (`ContestFeedCard`) ; sa publication liée (`post_id`) sort
+ * alors de la liste d'un client (doublon), jamais de celle de l'équipe (commentaires à modérer), et
+ * jamais quand la fiche n'est pas affichée (panne) ; `?concours=direct` (push du tirage) ouvre le direct.
  */
 import React, { useEffect, useRef, useState } from 'react';
-import { useLocation, useSearchParams } from 'react-router-dom';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
 import { Loader2, MessageCircle, Plus } from 'lucide-react';
@@ -35,6 +40,9 @@ import PostMenu, { BlockConfirm } from '@/components/feed/PostMenu';
 import ReportSheet from '@/components/feed/ReportSheet';
 import CommentsSheet from '@/components/feed/CommentsSheet';
 import Composer from '@/components/feed/Composer';
+import ContestFeedCard from '@/components/contest/feed/ContestFeedCard';
+import { usePinnedContest } from '@/components/contest/feed/contestFeedUtils';
+import { CONTEST_LIVE_PATH } from '@/lib/contest';
 
 /**
  * Formats que ce compte peut publier (look et avant / après : client ; sondage : le salon, et tout
@@ -59,6 +67,7 @@ export default function Feed() {
   const qc = useQueryClient();
   const reduce = useReducedMotion();
   const inAdmin = useLocation().pathname.startsWith('/admin');
+  const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const role = user?.role || 'user';
 
@@ -130,6 +139,28 @@ export default function Feed() {
     }
     setParams(next, { replace: true });
   }, [params, setParams, flagReady, legacy, memberPolls, role, user]);
+
+  // Jeu concours : fiche épinglée (rien sur une panne, drapeau faux ou aucun concours)
+  const pinned = usePinnedContest();
+  const pinnedContest = pinned.contest;
+  // Publication liée masquée seulement quand la fiche est affichée, et seulement à un client
+  const isStaff = role === 'admin' || role === 'barber';
+  const pinnedPostId = pinnedContest?.post_id && !isStaff ? String(pinnedContest.post_id) : null;
+
+  // `?concours=direct` (push du tirage, lien qui existe dans toutes les apps) : le direct quand le
+  // concours est montré ; sinon on reste sur le fil, paramètre retiré
+  const concoursParam = params.get('concours');
+  const pinnedSettled = pinned.settled;
+  useEffect(() => {
+    if (concoursParam !== 'direct' || !pinnedSettled) return;
+    if (pinnedContest && !inAdmin) {
+      navigate(CONTEST_LIVE_PATH, { replace: true });
+      return;
+    }
+    const next = new URLSearchParams(params);
+    next.delete('concours');
+    setParams(next, { replace: true });
+  }, [concoursParam, pinnedSettled, pinnedContest, inAdmin, navigate, params, setParams]);
 
   // `&comments=1` : les commentaires s'ouvrent dès que la publication est là
   useEffect(() => {
@@ -224,7 +255,9 @@ export default function Feed() {
     commentsRetrying: feed.commentsRetrying,
   };
 
-  const listItems = focus ? items.filter((it) => String(it.id) !== String(focus.id)) : items;
+  const listItems = focus || pinnedPostId
+    ? items.filter((it) => (!focus || String(it.id) !== String(focus.id)) && String(it.id) !== pinnedPostId)
+    : items;
   const focusQuery = feed.focused.query;
   let focusBlock = null;
   if (focus && v2 && !focusedItem) {
@@ -292,6 +325,7 @@ export default function Feed() {
     <div className={`max-w-lg mx-auto ${inAdmin ? '' : 'px-4 py-6'}`}>
       <div className="flex flex-col gap-4 mb-6">
         <FeedHeader inAdmin={inAdmin} v2={v2} />
+        {pinnedContest && <ContestFeedCard contest={pinnedContest} offset={pinned.offset} user={user} />}
         {user && feed.flagReady && (
           <WhatsNewCard user={user} legacy={legacy} onCompose={(kind) => setComposer({ kind, visitId: null })} />
         )}

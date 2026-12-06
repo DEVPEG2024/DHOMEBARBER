@@ -1,0 +1,47 @@
+/*
+ * Jeu concours, fiche du fil (src/components/contest/feed/) : images-clés propres à la fiche.
+ * `transform` et `opacity` seulement ; tout s'arrête avec « réduire les animations ».
+ */
+
+/* Pluie de cœurs néon après la participation (NeonHeartsRain.jsx) */
+@keyframes jc-heart-fall {
+  0% { transform: translate3d(0, -14vh, 0) rotate(var(--jc-r0, 0deg)) scale(var(--jc-s, 1)); opacity: 0; }
+  8% { opacity: 1; }
+  78% { opacity: 1; }
+  100% { transform: translate3d(var(--jc-dx, 0px), 112vh, 0) rotate(var(--jc-r1, 0deg)) scale(var(--jc-s, 1)); opacity: 0; }
+}
+
+/* Version « réduire les animations » : quelques cœurs qui apparaissent et s'effacent sur place */
+@keyframes jc-heart-fade {
+  0% { opacity: 0; }
+  25% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+.jc-heart {
+  position: absolute;
+  top: 0;
+  will-change: transform, opacity;
+  animation: jc-heart-fall var(--jc-d, 2600ms) cubic-bezier(0.32, 0.6, 0.55, 1) var(--jc-delay, 0ms) both;
+}
+
+.jc-heart-still {
+  position: absolute;
+  opacity: 0;
+  animation: jc-heart-fade 1600ms ease-out var(--jc-delay, 0ms) both;
+}
+
+/* Point « EN DIRECT » qui respire */
+@keyframes jc-live-dot {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.35; transform: scale(0.8); }
+}
+
+.jc-live-dot {
+  animation: jc-live-dot 1.2s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .jc-heart { animation-name: jc-heart-fade; }
+  .jc-live-dot { animation: none; }
+}

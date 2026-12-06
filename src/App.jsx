@@ -73,6 +73,9 @@ const Snake = React.lazy(() => import('@/pages/Snake'));
 const SnakeClassement = React.lazy(() => import('@/pages/SnakeClassement'));
 const SnakeReglages = React.lazy(() => import('@/pages/SnakeReglages'));
 const SnakeRegles = React.lazy(() => import('@/pages/SnakeRegles'));
+// Jeu concours (docs/fonctions/concours-contrat.md) : règlement dans l'app, tirage en direct plein écran
+const ContestRules = React.lazy(() => import('@/pages/ContestRules'));
+const ContestLive = React.lazy(() => import('@/pages/ContestLive'));
 
 // Admin pages (lazy-loaded - only for admin/barber users)
 const AdminDashboard = React.lazy(() => import('@/pages/admin/Dashboard'));
@@ -108,6 +111,7 @@ const AdminActivity = React.lazy(() => import('@/pages/admin/AdminActivity'));
 const AdminTraffic = React.lazy(() => import('@/pages/admin/AdminTraffic'));
 const AdminGangCards = React.lazy(() => import('@/pages/admin/AdminGangCards'));
 const AdminCoupe = React.lazy(() => import('@/pages/admin/AdminCoupe'));
+const AdminContest = React.lazy(() => import('@/pages/admin/AdminContest'));
 
 const LazyFallback = () => (
   <div className="fixed inset-0 flex items-center justify-center bg-background">
@@ -159,8 +163,9 @@ function RequireAuth() {
     return <Navigate to={loginPathFor(location, sessionExpired)} replace />;
   }
 
-  // Redirect barbers to admin interface
-  if (user?.role === 'barber') {
+  // Redirect barbers to admin interface (sauf le règlement et le direct du jeu concours, ouverts
+  // depuis la fiche du fil de l'admin : un barber ne participe pas mais peut lire et regarder)
+  if (user?.role === 'barber' && !location.pathname.startsWith('/concours/')) {
     return <Navigate to={barberHomePath()} replace />;
   }
 
@@ -430,7 +435,10 @@ const AppRoutes = () => {
           <Route path="/jeux" element={<Suspense fallback={<LazyFallback />}><Jeux /></Suspense>} />
           <Route path="/favorites" element={<Suspense fallback={<LazyFallback />}><Favorites /></Suspense>} />
           <Route path="/gang-card" element={<Suspense fallback={<LazyFallback />}><GangCardPage /></Suspense>} />
+          <Route path="/concours/reglement" element={<Suspense fallback={<LazyFallback />}><ContestRules /></Suspense>} />
         </Route>
+        {/* Jeu concours : tirage en direct, plein écran hors des mises en page (compte connecté) */}
+        <Route path="/concours/direct" element={<Suspense fallback={<LazyFallback />}><ContestLive /></Suspense>} />
       </Route>
 
       {/* Admin routes - require admin role (lazy-loaded) */}
@@ -460,6 +468,7 @@ const AppRoutes = () => {
           <Route path="/admin/events" element={<Suspense fallback={<LazyFallback />}><AdminEvents /></Suspense>} />
           <Route path="/admin/gift-cards" element={<Suspense fallback={<LazyFallback />}><AdminGiftCards /></Suspense>} />
           <Route path="/admin/subscriptions" element={<Suspense fallback={<LazyFallback />}><AdminSubscriptions /></Suspense>} />
+          <Route path="/admin/concours" element={<Suspense fallback={<LazyFallback />}><AdminContest /></Suspense>} />
           <Route path="/admin/textile" element={<Suspense fallback={<LazyFallback />}><AdminTextile /></Suspense>} />
           <Route path="/admin/salon-events" element={<Suspense fallback={<LazyFallback />}><AdminSalonEvents /></Suspense>} />
           <Route path="/admin/snap" element={<Suspense fallback={<LazyFallback />}><AdminSnap /></Suspense>} />

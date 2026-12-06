@@ -21,6 +21,7 @@ import { creerDonnees, CLIENT, media } from './donnees.js';
 import { FauxCoupe, CLE_LISTE_LUCAS, PHOTO_LUCAS } from './fauxCoupe.js';
 import { FauxTournois } from './fauxTournois.js';
 import { FauxAbonnements, FauxDebit } from './fauxAbonnements.js';
+import { FauxConcours } from './fauxConcours.js';
 import { FauxDirect } from './fauxDirect.js';
 import { FauxEcran } from './fauxEcran.js';
 import { MAINTENANT, cleDuJourParis, instantParis, jour } from './temps.js';
@@ -199,6 +200,12 @@ export class FauxServeur {
      *  `api.donnees.parametresPublics.features.snake = false` (routes en 404 `disabled`). */
     this.donnees.parametresPublics.features.snake ??= true;
     this.snakeRest = new FauxSnakeRest(this);
+    /** Jeu concours (routes /contests…, docs/fonctions/concours-contrat.md) : aucun concours tant
+     *  qu'un test n'appelle pas `api.concours.creer(…)`. Drapeau ouvert sur le site et dans toutes les
+     *  apps ; un test le ferme avec `api.donnees.parametresPublics.features.contest = false`. */
+    this.donnees.parametresPublics.features.contest ??= true;
+    this.donnees.parametresPublics.features.contestNative ??= { ios: 0, android: 0 };
+    this.concours = new FauxConcours(this);
     /**
      * Tableau de bord (1er nov. 2026) : clients sur l'app en ce moment (`GET /analytics/live`, admin,
      * servi seulement avec `features.analyticsLive` vrai), et chemins des WebSockets ouverts par l'app.
@@ -456,6 +463,9 @@ export class FauxServeur {
 
     // Fil « New Gang » v2 (routes/feed.js et routes/feedActivity.js du serveur)
     if (chemin === '/feed' || chemin.startsWith('/feed/')) return this.filRest.traiter(req);
+
+    // Jeu concours (routes/contests.js du serveur)
+    if (chemin === '/contests' || chemin.startsWith('/contests/')) return this.concours.traiter(req);
 
     // Snake du Gang : routes REST (routes/snake.js du serveur)
     if (chemin.startsWith('/snake/')) return this.snakeRest.traiter(req);

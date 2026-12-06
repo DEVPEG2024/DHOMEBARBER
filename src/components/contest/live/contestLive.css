@@ -1,0 +1,102 @@
+/*
+ * Tirage en direct du jeu concours (« le défilé des profils »). Feuille propre à la page
+ * /concours/direct, importée par ses composants (jamais globale). Animations en transform et
+ * opacity seulement ; rien ne bouge avec « réduire les animations » (les composants ne posent pas
+ * ces classes, et la règle du bas les coupe aussi).
+ */
+
+/* Cartes : changement d'état (arrêt) en douceur quand les animations sont permises */
+.cl-band-anim .cl-card {
+  transition: opacity 0.35s ease, transform 0.5s cubic-bezier(0.2, 1.5, 0.4, 1);
+}
+
+/* Phase rapide du défilé : flou léger posé une fois sur le visage des cartes (pas animé) */
+.cl-band-blur .cl-face,
+.cl-band-blur .cl-num {
+  filter: blur(2.5px);
+}
+
+/* Traits de vitesse */
+.cl-streak {
+  position: absolute;
+  left: 0;
+  height: 2px;
+  border-radius: 2px;
+  pointer-events: none;
+  animation: cl-streak 0.34s linear infinite;
+  will-change: transform;
+}
+@keyframes cl-streak {
+  from { transform: translate3d(110vw, 0, 0); opacity: 0; }
+  20% { opacity: 1; }
+  80% { opacity: 1; }
+  to { transform: translate3d(-60vw, 0, 0); opacity: 0; }
+}
+
+/* Point « EN DIRECT » qui respire */
+.cl-live-dot {
+  animation: cl-breathe 1.4s ease-in-out infinite;
+}
+@keyframes cl-breathe {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.35; }
+}
+
+/* « Le tirage va commencer… » */
+.cl-soon {
+  animation: cl-breathe 1.8s ease-in-out infinite;
+}
+
+/* Apparition d'un bloc (nom, coches, bandeau) */
+.cl-appear {
+  animation: cl-appear 0.45s cubic-bezier(0.2, 0.9, 0.3, 1) both;
+}
+@keyframes cl-appear {
+  from { opacity: 0; transform: translate3d(0, 10px, 0); }
+  to { opacity: 1; transform: none; }
+}
+
+/* « STOP ! » qui claque */
+.cl-stop {
+  animation: cl-stop 0.5s cubic-bezier(0.2, 1.6, 0.4, 1) both;
+}
+@keyframes cl-stop {
+  from { opacity: 0; transform: scale(1.6); }
+  to { opacity: 1; transform: none; }
+}
+
+/* Lames néon du gagnant : tombent en tournant, en boucle */
+.cl-blade-fall {
+  animation: cl-blade-fall var(--cl-dur, 3.2s) linear var(--cl-delay, 0s) infinite;
+  will-change: transform, opacity;
+}
+@keyframes cl-blade-fall {
+  0% { transform: translate3d(0, -12vh, 0) rotate(var(--cl-rot, 0deg)); opacity: 0; }
+  10% { opacity: 1; }
+  85% { opacity: 1; }
+  100% { transform: translate3d(var(--cl-drift, 0px), 105vh, 0) rotate(calc(var(--cl-rot, 0deg) + 540deg)); opacity: 0; }
+}
+
+/* Une coche qui s'allume */
+.cl-check-on {
+  animation: cl-check-on 0.45s cubic-bezier(0.2, 1.6, 0.4, 1) both;
+}
+@keyframes cl-check-on {
+  from { transform: scale(0.4); opacity: 0.4; }
+  to { transform: none; opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cl-streak,
+  .cl-live-dot,
+  .cl-soon,
+  .cl-appear,
+  .cl-stop,
+  .cl-blade-fall,
+  .cl-check-on {
+    animation: none !important;
+  }
+  .cl-band-anim .cl-card {
+    transition: none !important;
+  }
+}
