@@ -1,0 +1,40 @@
+<!doctype html>
+<!-- Affiche « Prenez rendez-vous » (format de l'affiche d'origine, 622 × 1000) : rendue en PNG par rendu.mjs,
+     qui met le QR stylé dans la carte blanche. Le QR d'origine (qrco.de, service payant) a été bloqué en déc. 2026. -->
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Affiche rendez-vous D'Home Barber</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700;800&display=block" rel="stylesheet">
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0 }
+  html, body { width: 622px; height: 1000px; background: #0a1010 }
+  body { font-family: Inter, sans-serif; color: #fff; -webkit-print-color-adjust: exact; print-color-adjust: exact }
+  .page {
+    position: relative; width: 622px; height: 1000px; overflow: hidden;
+    display: flex; flex-direction: column; align-items: center;
+    background:
+      radial-gradient(70% 34% at 50% 27%, rgba(24, 48, 40, .55), transparent 75%),
+      linear-gradient(180deg, #0d1413 0%, #0c1513 52%, #0a1010 54%, #090f0f 100%);
+  }
+  .logo { width: 540px; margin-top: -6px; flex: none; filter: drop-shadow(0 10px 30px rgba(0, 0, 0, .55)) }
+  .trait { width: 515px; height: 2px; margin-top: 6px; background: linear-gradient(90deg, rgba(114,138,132,.55), #8aa39c 50%, rgba(114,138,132,.55)); flex: none }
+  h1 { margin-top: 30px; font-size: 31px; font-weight: 800; letter-spacing: 1.6px; color: #f6f6f2 }
+  .sous { margin-top: 12px; font-size: 17px; font-weight: 400; color: #cdd2cf; letter-spacing: .3px }
+  .carte { margin-top: 38px; width: 246px; height: 246px; padding: 12px; border-radius: 14px; background: #fff; box-shadow: 0 12px 40px rgba(0,0,0,.5) }
+  .carte svg { display: block; width: 100%; height: 100% }
+  .pied { position: absolute; bottom: 9px; font-size: 15px; font-weight: 700; letter-spacing: 1.2px; color: #c9d0cd }
+  .pied b { color: #8aa39c; margin: 0 8px; font-weight: 700 }
+</style>
+</head>
+<body>
+<div class="page">
+  <img class="logo" src="public/logo.png" alt="D'Home Barber">
+  <div class="trait"></div>
+  <h1>PRENEZ RENDEZ-VOUS</h1>
+  <p class="sous">Scannez le QR code</p>
+  <div class="carte">{{QR}}</div>
+  <p class="pied">D' HOME BARBER<b>•</b>HAIR &amp; BEARD</p>
+</div>
+</body>
+</html>
