@@ -6,6 +6,7 @@
 
 ## À faire dès que possible (actions datées)
 
+- **QR « Prenez rendez-vous » bloqué par QR Code Generator** (15 déc. 2026) : `qrco.de/bh5Mxu` (affiches déjà imprimées), `qrco.de/bh5Ax0` et `qrco.de/bh5Gcr` affichent « Blocked – potentially harmful » ; contenu vérifié sain (liens officiels App Store, Google Play, dhomebarber.fr). **Ticket support n° 2590162** ouvert le 15 déc. 2026 par l'assistant du support (compte `contact@zoom-project.com`, client 11037982), réponse attendue par email. À la réponse : vérifier les trois liens ; en attendant, autocollant `qr-code-rdv.png` (QR direct vers `dhomebarber.fr/app`) sur les affiches. Source : `docs/store-listing.md`.
 
 - **Mises à jour à distance des apps** (14 nov. 2026) : code en ligne sur le site, sans effet tant qu'aucun build ne l'embarque ; cycle complet vérifié sur le simulateur iPhone et l'émulateur Android le 14 nov. 2026 (téléchargement, passage en arrière-plan, nouvelle version, rien pour un déploiement sans changement). Envoyés aux stores le 14 nov. 2026 (Android 1.0.22 code 23, iOS 1.0.14 build 22, en examen). Reste, une fois en ligne : essai réel sur un iPhone et un Android : pousser un commit, relancer l'app, passer en arrière-plan, vérifier la nouvelle version. Les clients sur un build plus ancien font encore cette dernière mise à jour par le store. Source : `docs/fonctions/mises-a-jour-a-distance.md`.
 
