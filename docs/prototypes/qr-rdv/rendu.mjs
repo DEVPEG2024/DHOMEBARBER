@@ -1,5 +1,5 @@
 // Affiche « Prenez rendez-vous » : node docs/prototypes/qr-rdv/rendu.mjs <dossier de sortie>
-// Remplace l'affiche dont le QR menait à qrco.de (service payant « QR Code Generator », bloqué en déc. 2026).
+// Remplace l'affiche dont le QR menait à qrco.de (« QR Code Generator », lien bloqué comme « potentiellement dangereux » le 15 déc. 2026).
 // Le QR mène à https://dhomebarber.fr/app : iPhone → App Store, Android → Google Play, ordinateur → page
 // avec les deux boutons (vercel.json, public/app.html). Le domaine est au salon : le QR n'expire jamais et
 // sa destination se change sans réimprimer. Écrit affiche-rdv.png (2488 × 4000), affiche-rdv.pdf et
