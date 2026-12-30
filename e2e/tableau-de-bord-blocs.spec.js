@@ -376,6 +376,49 @@ test.describe('Tableau de bord : 7 derniers jours', () => {
     await verifier(page, '35 €', '65 €', '100 €');
     await attendreSansDebordement(page);
   });
+
+  test('période choisie : espèces, CB et total entre deux dates, bornes comprises ; dates à l\'envers signalées', async ({ page, api }) => {
+    api.tables.Appointment = [
+      rdv('per-avant', { date: jour(-41), debut: '10:00', ...encaisse('especes', { total_price: 99 }) }),
+      rdv('per-1', { date: jour(-40), debut: '10:00', ...encaisse('especes', { total_price: 20 }) }),
+      // 50 € dont 15 € en espèces
+      rdv('per-2', { date: jour(-30), debut: '10:00', ...encaisse('mixte', { total_price: 50, cash_amount: 15 }) }),
+      rdv('per-3', { date: jour(-20), debut: '10:00', ...encaisse('cb', { total_price: 40, tip: 5, tip_method: 'cb' }) }),
+      rdv('per-absent', { date: jour(-25), debut: '10:00', statut: 'no_show' }),
+      rdv('per-apres', { date: jour(-19), debut: '10:00', ...encaisse('cb', { total_price: 77 }) }),
+    ];
+    await page.goto('/admin');
+    const semaine = bloc(page, '7 derniers jours');
+    await semaine.getByRole('button', { name: 'Choisir une période' }).click();
+    await semaine.getByLabel('Du', { exact: true }).fill(jour(-40));
+    await semaine.getByLabel('Au', { exact: true }).fill(jour(-20));
+
+    const detail = semaine.getByRole('group', { name: 'Détail de la période' });
+    const ligne = (libelle) => detail.locator('div > span:first-child', { hasText: new RegExp(`^${libelle}`) }).locator('xpath=following-sibling::span');
+    // 20 + 15 en espèces, 35 + 40 en CB
+    await expect(ligne('Espèces')).toHaveText('35 €');
+    await expect(ligne('CB')).toHaveText('75 €');
+    await expect(ligne('Total')).toHaveText('110 €');
+    await expect(detail).toContainText('3 rendez-vous encaissés');
+
+    await semaine.getByLabel('Au', { exact: true }).fill(jour(-41));
+    await expect(semaine.getByRole('alert')).toHaveText('La date de début est après la date de fin.');
+    await expect(detail).toHaveCount(0);
+    await attendreSansDebordement(page);
+  });
+
+  test('période illisible : « — » et Réessayer, jamais « 0 € »', async ({ page, api }) => {
+    api.tables.Appointment = [rdv('per-e', { date: jour(-100), debut: '10:00', ...encaisse('cb', { total_price: 40 }) })];
+    await page.goto('/admin');
+    const semaine = bloc(page, '7 derniers jours');
+    await semaine.getByRole('button', { name: 'Choisir une période' }).click();
+    const detail = semaine.getByRole('group', { name: 'Détail de la période' });
+    await expect(detail).toContainText('0 rendez-vous encaissé');
+    api.surcharger('GET', '/entities/Appointment', () => ({ status: 500, json: { error: 'Erreur serveur' } }));
+    await semaine.getByLabel('Du', { exact: true }).fill(jour(-100));
+    await expect(semaine.getByRole('alert')).toContainText('Impossible de charger cette période', { timeout: 15_000 });
+    await expect(detail).not.toContainText(ZERO_EURO);
+  });
 });
 
 test.describe('Tableau de bord : À faire', () => {

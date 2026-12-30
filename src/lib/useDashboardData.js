@@ -17,7 +17,7 @@ import { fetchPublicBarbers } from '@/lib/publicBarbers';
 import { TEXTILE_QUERY_KEY, fetchTextileOverview } from '@/lib/textileApi';
 import { queryFailed } from '@/components/shared/LoadError';
 import {
-  APPOINTMENTS_LIMIT, parisClock, prevMonthKey, monthDays, addDaysKey, computeDashboard, buildUpcoming, computeFill,
+  APPOINTMENTS_LIMIT, parisClock, prevMonthKey, monthDays, addDaysKey, computeDashboard, computePeriod, daysBetween, buildUpcoming, computeFill,
 } from '@/lib/dashboardStats';
 import { computeChannels, CHANNEL_LIMITS, pendingSubscriptionsOf } from '@/lib/salesChannels';
 import { fetchAllSubscriptions } from '@/lib/subscriptions';
@@ -134,6 +134,26 @@ export function useNow(stepMs = 30 * 1000) {
     return () => { clearInterval(id); document.removeEventListener('visibilitychange', onVisible); };
   }, [stepMs]);
   return nowMs;
+}
+
+// Période choisie (« 7 derniers jours » → « Choisir une période ») : un an au plus, année bissextile comprise
+export const PERIOD_MAX_DAYS = 366;
+
+/** Espèces, CB et total des RDV encaissés de `from` à `to` compris. Rien n'est lu si `enabled` est faux. */
+export function usePeriodMoney({ from, to, today, enabled }) {
+  const q = useQuery({
+    queryKey: ['adminAppointments', 'dashboard', 'period', from, to],
+    queryFn: () => fetchDays(Array.from({ length: daysBetween(from, to) }, (_, i) => addDaysKey(from, i))),
+    enabled,
+    // Relue chaque minute seulement si elle est courte et va jusqu'à aujourd'hui
+    ...(enabled && to === today && daysBetween(from, to) <= 31 ? LIVE : SLOW),
+  });
+  const failed = queryFailed(q);
+  const money = useMemo(() => computePeriod(q.data?.rows || [], from, to), [q.data, from, to]);
+  return {
+    ...money, failed, loading: !failed && q.isPending, truncated: !!q.data?.truncated,
+    error: q.error, retry: q.refetch, retrying: q.isFetching,
+  };
 }
 
 const SETTINGS_KEY = ['salonSettings'];

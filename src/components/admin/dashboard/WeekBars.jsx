@@ -6,7 +6,8 @@
  * touche sa barre (30 déc. 2026) ; toucher la même barre ou « Toute la semaine » revient aux 7 jours.
  * Lecteur d'écran : chaque barre est un bouton nommé par son jour, sans chiffre ; un tableau caché
  * porte les chiffres de tous les jours.
- * Tout vient de `d` (useDashboardData) : aucune lecture ici.
+ * Tout vient de `d` (useDashboardData) : aucune lecture ici. En bas du bloc, « Choisir une période »
+ * (PeriodMoney) lit ses propres jours, seulement une fois ouverte.
  */
 import React, { useState } from 'react';
 import { BarChart3 } from 'lucide-react';
@@ -14,15 +15,9 @@ import { format } from 'date-fns';
 import { fr } from 'date-fns/locale';
 import { euro } from '@/lib/euro';
 import { noonOf } from '@/lib/dashboardStats';
-import { Row, Section } from '@/components/admin/dashboard/ui';
-
-const SEGMENTS = [
-  { key: 'cb', label: 'CB', className: 'bg-blue-500 dark:bg-blue-400' },
-  { key: 'especes', label: 'Espèces', className: 'bg-emerald-500 dark:bg-emerald-400' },
-  { key: 'autre', label: 'Non renseigné', className: 'bg-zinc-400 dark:bg-zinc-500' },
-];
-
-const SEGMENT_OF = Object.fromEntries(SEGMENTS.map((s) => [s.key, s]));
+import { Section } from '@/components/admin/dashboard/ui';
+import { MoneyDetail, SEGMENTS } from '@/components/admin/dashboard/MoneyDetail';
+import PeriodMoney from '@/components/admin/dashboard/PeriodMoney';
 
 const compactFormat = (digits) => new Intl.NumberFormat('fr-FR', {
   style: 'currency', currency: 'EUR', notation: 'compact', minimumFractionDigits: 0, maximumFractionDigits: digits,
@@ -50,51 +45,6 @@ const longDay = (key) => {
 };
 
 const sumDays = (list, field) => Math.round(list.reduce((s, w) => s + (w[field] || 0), 0) * 100) / 100;
-
-/** Détail d'un jour ou des 7 jours : espèces, CB, non renseigné s'il y en a, total, part carte cadeau à côté. */
-function Detail({ title, sums, onReset }) {
-  const { failed, loading } = sums;
-  const amount = (v) => (failed ? '—' : loading ? '…' : euro(v));
-  const ready = !failed && !loading;
-  const label = (key) => (
-    <span className="inline-flex items-center gap-1.5">
-      <span className={`h-2.5 w-2.5 rounded-sm shrink-0 ${SEGMENT_OF[key].className}`} aria-hidden="true" />
-      {SEGMENT_OF[key].label}
-    </span>
-  );
-  return (
-    <div role="group" aria-label="Détail des encaissements" className="mt-3 rounded-xl border border-border bg-secondary/40 px-3 pb-2">
-      <div className="flex min-h-11 items-center justify-between gap-2">
-        <p aria-live="polite" className="min-w-0 text-xs font-semibold text-foreground first-letter:uppercase">{title}</p>
-        {onReset ? (
-          <button
-            type="button"
-            onClick={onReset}
-            className="min-h-11 shrink-0 rounded-lg px-1.5 text-xs font-semibold text-primary hover:underline focus-visible:outline focus-visible:outline-2 focus-visible:outline-primary"
-          >
-            Toute la semaine
-          </button>
-        ) : (
-          <span className="text-right text-[11px] text-muted-foreground">Touchez un jour pour son détail</span>
-        )}
-      </div>
-      <Row label={label('especes')} value={amount(sums.especes)} />
-      <Row label={label('cb')} value={amount(sums.cb)} />
-      {ready && sums.autre > 0 && <Row label={label('autre')} value={amount(sums.autre)} />}
-      <div className="border-t border-border">
-        <Row
-          label="Total"
-          hint={ready ? `${sums.count} rendez-vous encaissé${sums.count > 1 ? 's' : ''}` : ''}
-          value={amount(sums.revenue)}
-          strong
-        />
-      </div>
-      {ready && sums.gift > 0 && (
-        <p className="text-[11px] text-muted-foreground">+ {euro(sums.gift)} réglés par carte cadeau</p>
-      )}
-    </div>
-  );
-}
 
 export default function WeekBars({ d }) {
   // Jour touché (`yyyy-MM-dd`), null = les 7 jours
@@ -194,7 +144,8 @@ export default function WeekBars({ d }) {
             </li>
           </ul>
 
-          <Detail
+          <MoneyDetail
+            hint="Touchez un jour pour son détail"
             title={day ? `${day.isToday ? "Aujourd'hui, " : ''}${longDay(day.key)}` : 'Total des 7 jours'}
             sums={sums}
             onReset={day ? () => setPicked(null) : null}
@@ -227,6 +178,7 @@ export default function WeekBars({ d }) {
           </div>
         </>
       )}
+      <PeriodMoney today={stats.clock.today} />
     </Section>
   );
 }
