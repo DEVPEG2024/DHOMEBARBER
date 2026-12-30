@@ -158,6 +158,8 @@ export const daysInMonth = (monthKey) => {
   const [y, m] = monthKey.split('-').map(Number);
   return new Date(Date.UTC(y, m, 0)).getUTCDate();
 };
+/** Nombre de jours de `from` à `to`, les deux compris. */
+export const daysBetween = (from, to) => Math.round((utcOf(to) - utcOf(from)) / 86400000) + 1;
 /** Tous les jours d'un mois `yyyy-MM`. */
 export const monthDays = (monthKey) => Array.from({ length: daysInMonth(monthKey) }, (_, i) => `${monthKey}-${pad(i + 1)}`);
 /** Date à midi heure de l'appareil du jour `key` : `format(date, 'EEEE')` donne le bon jour de la semaine. */
@@ -268,6 +270,14 @@ function uniqueRows(rows) {
   const seen = new Map();
   for (const a of rows || []) if (a && a.id != null && !seen.has(String(a.id))) seen.set(String(a.id), a);
   return [...seen.values()];
+}
+
+/**
+ * Argent des RDV encaissés de `from` à `to` compris (jour du RDV) : même règle que « 7 derniers jours ».
+ * @returns {ReturnType<typeof moneyOf>}
+ */
+export function computePeriod(rows, from, to) {
+  return moneyOf(uniqueRows(rows).filter((a) => dateOf(a) >= from && dateOf(a) <= to && isRealAppt(a) && isPaid(a)));
 }
 
 /**
