@@ -25,6 +25,7 @@ import { openOrdersByAppointment, orderItemsLabel } from '@/lib/appointmentProdu
 import { formatPrice } from '@/components/shop/productUtils';
 import { guestOf } from '@/lib/guest';
 import { fetchMySubscriptions, subscriptionKeys, useSubscriptionsFeature } from '@/lib/subscriptions';
+import WaitlistMine from '@/components/booking/WaitlistMine';
 import { isSubscriptionAppointment, upcomingVisits, visitEvent, visitLabel } from '@/components/abonnement/visitLabels';
 
 /** Aucune commande : valeur stable (évite de recalculer la carte des commandes à chaque rendu). */
@@ -624,6 +625,8 @@ export default function Appointments() {
             </button>
           ))}
         </div>
+
+        {tab === 'upcoming' && <WaitlistMine />}
 
         {/* Content */}
         {isLoading ? (

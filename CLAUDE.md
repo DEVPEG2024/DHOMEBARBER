@@ -22,6 +22,7 @@ Les documents de `docs/fonctions/` et `docs/historique/` sont des extraits mot p
 | `securite-moderation-nettoyage.md` | la politique d'accès par rôle, CORS, quotas, la modération du fil, le nettoyage après un test en production |
 | `notifications-jobs.md` | push web / APNs / FCM, emails, fenêtre d'activation, jobs node-cron |
 | `reservation-rendez-vous.md` | réservation et prestations (refonte du 19 oct.), déplacer / annuler, délai de 24 h, Last Minute, produits liés à un RDV, favoris |
+| `liste-attente.md` | la liste d'attente par barber (30 déc. 2026) : règles, contrat serveur, écrans |
 | `agenda-menage.md` | l'agenda de l'équipe (vues, glisser-déposer, pauses, fiche RDV), le planning, le ménage |
 | `barbers.md` | créer un barber et son compte, fiche de test, profil public, carte FUT, galerie, « Mon espace » |
 | `admin-pilotage.md` | tableau de bord (règles du CA), Bugs et suggestions, Trafic, Activité clients et alertes admin |
@@ -253,6 +254,12 @@ Chaque ligne est un invariant : la casser réintroduit un bug déjà corrigé ou
 - 409 : relire créneaux et privatisations, revenir à l'heure ; réponse perdue : l'heure reste choisie ; une coupure réseau n'invite jamais à choisir une autre heure.
 - **Retour du navigateur = étape précédente** de la réservation (une entrée d'historique posée au premier passage à l'étape suivante, remplacée au succès) ; un déplacement (`reschedule`) reste acquis jusqu'à « Ne pas déplacer ». Déplacer vers exactement son créneau : jamais son propre doublon ; même heure, autres prestations : l'ancien est annulé dans la transaction de la réservation (`CANCEL_MOVED_SQL`).
 - Une privatisation **confirmée** bloque sa fenêtre (9h-14h, 14h-20h, 9h-20h ; `EVENT_SLOT_WINDOWS` / `PRIVATE_WINDOWS`) pour les clients. Détail : `docs/fonctions/reservation-rendez-vous.md`.
+
+### Liste d'attente par barber (30 déc. 2026)
+
+- Une place libérée chez le barber suivi prévient **tous les inscrits à la fois** ; le premier qui confirme a le rendez-vous, par la réservation normale (`/booking?…&liste=1`, verrou et 409 habituels) : **jamais un second chemin de réservation**, rien n'est bloqué pour la liste.
+- Seulement une place réellement réservable pour la durée de l'inscrit, jamais une heure déjà libre à l'inscription ; jamais de push 21:00–08:00.
+- Drapeau `features.waitlist`, coupure `WAITLIST=off`. Détail : `docs/fonctions/liste-attente.md`.
 
 ### Rendez-vous : déplacer, annuler, délai
 
