@@ -40,6 +40,8 @@ import DayStrip from '@/components/booking/DayStrip';
 import SlotGroups from '@/components/booking/SlotGroups';
 import ConfirmSummary from '@/components/booking/ConfirmSummary';
 import GuestPicker from '@/components/booking/GuestPicker';
+import WaitlistCard from '@/components/booking/WaitlistCard';
+import { canFreeUp, useWaitlistFeature, waitWindow } from '@/lib/waitlist';
 import { guestNameError, guestOf, knownGuests, normalizeGuestName, samePerson, useGuestBooking } from '@/lib/guest';
 import { track } from '@/lib/analytics';
 import { barberFirstName, forgetBookedLastMinute } from '@/lib/lastMinute';
@@ -307,7 +309,10 @@ export default function Booking() {
     ? null
     : (params.get('services') || '').split(',').map(s => s.trim()).find(id => id && isPlanId(id));
   if (planId) return <Navigate to={planHref(planId, params.get('barber'))} replace />;
-  return <BookingFlow key={chain} />;
+  // Notification de la liste d'attente ouverte pendant une réservation en cours : page remontée de zéro
+  // sur la place libérée (sinon la sélection précédente restait à l'écran)
+  const freed = params.get('liste') === '1' ? `|${params.get('barber')}|${params.get('date')}|${params.get('time')}` : '';
+  return <BookingFlow key={`${chain}${freed}`} />;
 }
 
 function BookingFlow() {
@@ -365,6 +370,10 @@ function BookingFlow() {
   const presetDateKey = /^\d{4}-\d{2}-\d{2}$/.test(presetDateParam) ? presetDateParam : null;
   const presetTime = timeParam(urlParams.get('time'));
   const presetApplied = useRef({ date: false, time: false });
+  // Notification de la liste d'attente (`liste=1`) : droit à « Confirmer » si la place est encore libre
+  const fromWaitlist = urlParams.get('liste') === '1' && !!presetTime;
+  const [waitlistAdvanced, setWaitlistAdvanced] = useState(false);
+  const waitlistOn = useWaitlistFeature();
   // Rendez-vous suivant pour un proche (« Réserver aussi pour un proche » de l'écran de succès) :
   // `barber` et `date` du précédent, `after` = son heure de fin. La première heure libre à partir de
   // `after` est choisie à l'écran Créneau ; « Pour qui ? » est alors demandé (sans « Moi » d'office).
@@ -1005,6 +1014,9 @@ function BookingFlow() {
         const start = parisInstant(a.date, a.start_time || '00:00');
         if (!(start > now)) return false;
         if (a.date === selectedDateStr) return true;
+        // Place libérée plus tôt : le RDV déjà pris chez ce barber en attendant est à déplacer, quelle
+        // que soit sa date (sinon le client garderait les deux sans le voir)
+        if (fromWaitlist && selectedEmployee && String(a.employee_id) === String(selectedEmployee.id)) return true;
         return serviceKey(a.services) === selectedServiceKey && Math.abs(start - newStart) <= 72 * 3600 * 1000;
       })
       .map((a) => ({
@@ -1068,6 +1080,14 @@ function BookingFlow() {
     prevServiceKey.current = selectedServiceKey;
   }, [selectedServiceKey]);
   useEffect(() => { if (selectedTime) setPresetMiss(null); }, [selectedTime]);
+
+  // Place libérée encore proposée : le client n'a plus qu'à confirmer (le premier qui confirme l'a)
+  useEffect(() => {
+    if (!fromWaitlist || waitlistAdvanced || step !== 1) return;
+    if (selectedTime !== presetTime || selectedDateStr !== presetDateKey || selectedSlotValid !== true) return;
+    setWaitlistAdvanced(true);
+    goToStep(2);
+  }, [fromWaitlist, step, selectedTime, selectedDateStr, selectedSlotValid]);
 
   // Écran Créneau sans jour choisi : le premier jour qui a de la place (dans les deux premières
   // semaines) est choisi d'office, ses heures s'affichent tout de suite. Rien ne bouge si le client
@@ -1446,6 +1466,7 @@ function BookingFlow() {
       forgetBookedLastMinute(queryClient, created?.employee_id != null ? created : {
         employee_id: sendRef.current?.employeeId, date: sendRef.current?.date, start_time: sendRef.current?.time,
       });
+      queryClient.invalidateQueries({ queryKey: ['waitlist'] }); // le serveur retire de la liste d'attente
       queryClient.invalidateQueries({ queryKey: ['appointments-day'] });
       queryClient.invalidateQueries({ queryKey: ['myAppointments'] });
       queryClient.invalidateQueries({ queryKey: ['appointments'] }); // « Comme la dernière fois », Last Minute et prochain RDV de l'accueil
@@ -1637,6 +1658,10 @@ function BookingFlow() {
 
   // Date sans créneau : pourquoi (repos, congé, journée terminée ou complète), et le conseil sur la
   // durée des prestations seulement quand un créneau plus court tiendrait ce jour-là.
+  // Liste d'attente : un barber précis, une vraie réservation (ni déplacement, ni formule, ni équipe)
+  const canWait = waitlistOn && !anyBarber && !!liveEmployee && !isStaffAccount && !rescheduleId && !planLink && liveSelected.length > 0;
+  const waitServiceIds = liveSelected.map(s => String(s.id));
+  const waitSpan = canWait && nextItems !== null ? waitWindow(stripDays, todayKey) : null;
   const emptyMessage = slotsReady && selectedDate && slotOptions.length === 0 && (anyBarber || selectedEmployee)
     ? emptyDayMessage(emptyReason, {
       barberName: anyBarber ? null : selectedEmployee.name,
@@ -1784,7 +1809,7 @@ function BookingFlow() {
               <p className="mt-2 flex items-start gap-2.5 rounded-2xl border border-orange-500/40 bg-orange-500/10 px-3.5 py-2.5 text-sm text-foreground">
                 <Zap className="w-4 h-4 mt-0.5 shrink-0 fill-current text-orange-600 dark:text-orange-400" aria-hidden="true" />
                 <span>
-                  <span className="font-semibold">Last Minute avec {lastMinuteLink.barber}, {lastMinuteLink.day} à {lastMinuteLink.time}.</span>
+                  <span className="font-semibold">{fromWaitlist ? 'Place libérée' : 'Last Minute'} avec {lastMinuteLink.barber}, {lastMinuteLink.day} à {lastMinuteLink.time}.</span>
                   {' '}Choisissez votre prestation : l'heure sera proposée à l'étape suivante.
                 </span>
               </p>
@@ -1879,7 +1904,9 @@ function BookingFlow() {
         </div>
 
         <div className="relative">
-        <AnimatePresence mode="popLayout" custom={direction} initial={false}>
+        {/* Place libérée : prestation, créneau et confirmation s'enchaînent d'un coup. La clé retire
+            les étapes encore en train de sortir (le catalogue restait affiché sur la confirmation) */}
+        <AnimatePresence key={waitlistAdvanced ? 'liste' : 'etapes'} mode="popLayout" custom={direction} initial={false}>
           {/* Étape 1 : prestations */}
           {step === 0 && (
             <motion.div key="services" custom={direction} variants={stepVariants} initial="enter" animate="center" exit="exit" transition={stepTransition}>
@@ -1982,6 +2009,11 @@ function BookingFlow() {
                 onSelect={chooseNext}
               />
 
+              {/* Prochaine place lointaine : prévenu dès qu'une place se libère plus tôt chez ce barber */}
+              {waitSpan && (
+                <WaitlistCard employee={liveEmployee} serviceIds={waitServiceIds} from={waitSpan.from} until={waitSpan.until} />
+              )}
+
               {/* Rendez-vous suivant : plus rien de libre après le précédent avec ce barber ce jour-là */}
               {chainMiss && !selectedTime && chainLink && (
                 <div role="status" className="rounded-2xl border border-amber-500/25 bg-amber-500/10 px-3.5 py-3 text-xs leading-relaxed text-amber-200/90 break-words">
@@ -1993,7 +2025,8 @@ function BookingFlow() {
               {presetMiss && presetTime && !selectedTime && (!selectedDate || selectedDateStr === presetDateKey) && (
                 <div role="status" className="rounded-2xl border border-amber-500/25 bg-amber-500/10 px-3.5 py-3 text-xs leading-relaxed text-amber-200/90 break-words">
                   {presetMiss === 'duration'
-                    ? `Le créneau Last Minute de ${presetTime} est trop court pour vos prestations : choisissez une prestation plus courte ou une autre heure.`
+                    ? `${fromWaitlist ? 'La place libérée à' : 'Le créneau Last Minute de'} ${presetTime} est trop ${fromWaitlist ? 'courte' : 'court'} pour vos prestations : choisissez une prestation plus courte ou une autre heure.`
+                    : fromWaitlist ? `La place de ${presetTime} vient d'être prise. Vous serez prévenu si une autre se libère.`
                     : `Le créneau Last Minute de ${presetTime} n'est plus disponible : choisissez une autre heure.`}
                 </div>
               )}
@@ -2062,6 +2095,10 @@ function BookingFlow() {
                     <div className="rounded-2xl border border-border bg-card p-6 text-center">
                       <p className="text-sm text-muted-foreground">{emptyMessage.title}</p>
                       <p className="mt-2 text-xs text-muted-foreground/80">{emptyMessage.hint}</p>
+                      {/* Jour hors de la carte du dessus : inscription pour ce seul jour */}
+                      {canWait && canFreeUp(emptyReason) && !(waitSpan && selectedDateStr <= waitSpan.until) && (
+                        <WaitlistCard compact employee={liveEmployee} serviceIds={waitServiceIds} from={selectedDateStr} until={selectedDateStr} />
+                      )}
                     </div>
                   )}
                 </section>
@@ -2127,6 +2164,13 @@ function BookingFlow() {
                     <span>C'est un rendez-vous en plus (pour moi ou un proche) : je garde {existingConflicts.length > 1 ? 'les autres' : 'l\'autre'}.</span>
                   </label>
                 </div>
+              )}
+
+              {fromWaitlist && !success && selectedTime === presetTime && selectedDateStr === presetDateKey && (
+                <p className="flex items-start gap-2.5 rounded-2xl border border-orange-500/40 bg-orange-500/10 px-3.5 py-2.5 text-sm text-foreground">
+                  <Zap className="w-4 h-4 mt-0.5 shrink-0 fill-current text-orange-600 dark:text-orange-400" aria-hidden="true" />
+                  <span><span className="font-semibold">Cette place vient de se libérer.</span> Elle est au premier qui confirme.</span>
+                </p>
               )}
 
               {lateBooking && !rescheduleTooLate && (

@@ -69,7 +69,7 @@ après le COMMIT ; un échec ici ne fait jamais échouer la réservation.
 - `src/lib/waitlist.js` (drapeau, lectures, écritures, règles d'affichage pures), `src/components/booking/WaitlistCard.jsx`.
 - Écran Créneau, barber précis choisi, jamais pendant un déplacement ni pour un compte de l'équipe : carte sous « Prochaines disponibilités »
   quand le premier jour libre est **après demain ou plus tard** (ou aucun) ; bouton « Me prévenir » sous un jour `full` ou `duration`.
-- Pas connecté : le bouton mène à la connexion, puis revient à la même réservation.
+- La réservation demande déjà un compte (`RequireAuth`) : un lien de notification ouvert sans session passe par la connexion, puis revient.
 - Lien `liste=1` : va droit à « Confirmer » si l'heure est encore libre ; sinon « Cette place vient d'être prise », l'inscription continue.
   Le client qui a déjà un rendez-vous à venir chez ce barber se voit proposer de le **déplacer** au lieu d'en avoir deux.
 - Mes rendez-vous : ses inscriptions en cours, avec « Me retirer ».

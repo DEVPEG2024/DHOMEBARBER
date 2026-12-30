@@ -21,6 +21,7 @@ import { creerDonnees, CLIENT, media } from './donnees.js';
 import { FauxCoupe, CLE_LISTE_LUCAS, PHOTO_LUCAS } from './fauxCoupe.js';
 import { FauxTournois } from './fauxTournois.js';
 import { FauxAbonnements, FauxDebit } from './fauxAbonnements.js';
+import { FauxAttente } from './fauxAttente.js';
 import { FauxConcours } from './fauxConcours.js';
 import { FauxDirect } from './fauxDirect.js';
 import { FauxEcran } from './fauxEcran.js';
@@ -185,6 +186,10 @@ export class FauxServeur {
     this.donnees.parametresPublics.features.subscriptions ??= true;
     this.abonnements = new FauxAbonnements(this);
     this.debit = new FauxDebit(this);
+    // Liste d'attente par barber (routes /waitlist…) : ouverte ; un test la ferme avec
+    // `api.donnees.parametresPublics.features.waitlist = false`
+    this.donnees.parametresPublics.features.waitlist ??= true;
+    this.attente = new FauxAttente(this);
     // Spectateurs et écran du salon (docs/fonctions/coupe-spectateurs-contrat.md) : ouverts, comme en
     // production sans COUPE_SPECTATEURS=off ; un test les ferme avec
     // `api.donnees.parametresPublics.features.coupeSpectators = false`. Matchs en direct
@@ -455,6 +460,7 @@ export class FauxServeur {
     // La Coupe du Gang : tournois (routes/coupeTournaments.js du serveur), puis routes REST
     // (routes/coupe.js du serveur)
     if (chemin === '/subscriptions' || chemin.startsWith('/subscriptions/')) return this.abonnements.traiter(req);
+    if (chemin === '/waitlist' || chemin.startsWith('/waitlist/')) return this.attente.traiter(req);
     if (/^\/gift-cards\/[^/]+\/(debit|transactions)(\/|$)/.test(chemin)) return this.debit.traiter(req);
     if (/^\/coupe\/(admin\/)?tournaments(\/|$)/.test(chemin)) return this.tournois.traiter(req);
     if (chemin === '/coupe/live') return this.direct.traiter(req);
