@@ -14,7 +14,9 @@ inscrits reçoivent une notification ; **le premier qui confirme a le rendez-vou
   chemin de réservation : c'est la création normale, sous le verrou par barber et par jour, le second reçoit le 409 habituel.
 - La place libérée reste réservable par tout le monde (rien n'est bloqué pour la liste).
 - Celui qui n'a pas eu la place **reste inscrit**. L'inscription s'arrête quand le client réserve chez ce barber un jour de la fenêtre,
-  quand il se retire, ou quand la fenêtre est passée.
+  quand le salon lui prend un rendez-vous chez ce barber un jour de la fenêtre (abonnement compris), quand il se retire, ou quand la
+  fenêtre est passée.
+- Un client n'est jamais prévenu de la place qu'il vient de libérer lui-même (annulation ou déplacement).
 - Une place n'est annoncée que si elle est **vraiment réservable** pour la durée de l'inscrit (mêmes règles que `analyzeDay` /
   `assertSlotAvailable` : horaires, congés, chevauchements, privatisations, grille des demi-heures) et commence dans plus de 30 min.
 - « Libérée » = réservable maintenant alors qu'elle ne l'était pas au passage d'avant. Les heures déjà libres à l'inscription ne sont
