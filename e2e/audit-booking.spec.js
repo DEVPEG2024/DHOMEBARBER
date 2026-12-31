@@ -64,6 +64,9 @@ test.describe('sur ordinateur (1366 px, souris)', () => {
     const rangee = rangeeJours(page);
     await expect(jourChoisi(page)).toHaveCount(1);
     const choisiAvant = await jourChoisi(page).getAttribute('data-day');
+    // L'écran entre en glissant de 40 px : `hover` attend qu'il soit immobile. Mesurée avant, la
+    // position était fausse et la souris appuyait à côté de la bande (échec sur une machine chargée)
+    await rangee.hover();
     const box = await rangee.boundingBox();
     await page.mouse.move(box.x + box.width - 30, box.y + box.height / 2);
     await page.mouse.down();
