@@ -70,3 +70,4 @@
   - **Android 1.0.24 (code 25)** : production par `play-promote-25.mjs`, mêmes nouveautés que sur iOS ; à 22:25 la fiche publique affichait encore 1.0.23.
   - **Étiquettes** : d'après les déclarations précédentes, la liste d'attente n'en demande pas de nouvelle (compte, rendez-vous, notifications) ; non relu dans les consoles, sessions fermées. Celles du concours (pseudo Instagram) restent à vérifier.
   - Surveillance `~/store-watch` relancée sur 1.0.16 / 1.0.24, rappel Android le 2 janv. 2027. Prochains numéros : iOS build 25, Android versionCode 26.
+  - **En ligne**, constaté le 31 déc. 2026 vers 08:12 : iOS 1.0.16 en vente (API Apple), Android 1.0.24 vu par `~/store-watch` sur la page publique. Étiquette Play du concours relue : « Autres infos » déjà déclarée, rien à changer.
