@@ -40,8 +40,11 @@ Effacées à la suppression du compte (par le client **et** par l'admin).
 | `GET /waitlist/mine` | | `{ entries: [Entry] }` : actives seulement, la plus récente d'abord |
 | `POST /waitlist` | `{ employee_id, service_ids: [], from_date, until_date }` | 201 `{ entry }` ; même barber, prestations et fenêtre déjà actives : 200 `{ entry, duplicate: true }` |
 | `DELETE /waitlist/:id` | | `{ ok: true }`, aussi si elle est déjà terminée ; celle d'un autre : 404 |
+| `GET /waitlist/admin` (admin seul, lecture) | | `{ active: [AdminEntry], ended: [AdminEntry] }` : en cours, la plus ancienne d'abord (500) ; terminées depuis moins de 30 jours, la plus récente d'abord (200) |
 
 `Entry` = `{ id, employee_id, employee_name, service_ids, duration, from_date, until_date, created_at, last_slot }`.
+
+`AdminEntry` = `Entry` + `{ status, ended_at, client_name, client_phone, client_email, service_names }` (nom et téléphone relus dans `users`, `null` si absents).
 
 Refus (message en français au vouvoiement, `code`) : 400 `invalid` (date passée, fenêtre à l'envers ou de plus de 93 jours, 1 à 10 prestations
 actives, barber inconnu), 403 `staff_account`, 409 `waitlist_limit`, 404 `disabled` (`WAITLIST=off`). Quota d'écriture par compte : 20 / h.
@@ -75,3 +78,13 @@ après le COMMIT ; un échec ici ne fait jamais échouer la réservation.
 - Lien `liste=1` : va droit à « Confirmer » si l'heure est encore libre ; sinon « Cette place vient d'être prise », l'inscription continue.
   Le client qui a déjà un rendez-vous à venir chez ce barber se voit proposer de le **déplacer** au lieu d'en avoir deux.
 - Mes rendez-vous : ses inscriptions en cours, avec « Me retirer ».
+
+## 7. Admin (1er janv. 2027)
+
+Demande du propriétaire : « dans l'espace admin une section dédiée aux personnes qui sont en liste d'attente ».
+
+- `/admin/waitlist` (`src/pages/admin/AdminWaitlist.jsx`), entrée « Liste d'attente » sous l'Agenda IA, **admin seul** : elle montre
+  le téléphone des clients. Onglets « En attente » et « Terminées » (RDV pris, retiré, date passée), filtre par barber, bouton d'appel.
+- **Lecture seule** : le salon ne valide ni n'attribue rien ici, la place reste au premier qui confirme.
+- Drapeau `features.waitlistAdmin` (vrai quand `features.waitlist` l'est, absent des serveurs d'avant) : sans lui, pas d'entrée de menu.
+- Tests : `e2e/liste-attente-admin.spec.js`, `test/test-waitlist.js` (serveur).

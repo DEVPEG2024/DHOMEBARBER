@@ -10,7 +10,15 @@ export class FauxAttente {
     this.serveur = serveur;
     /** Inscriptions actives : forme `Entry` du contrat, plus `email`. */
     this.lignes = [];
+    /** Inscriptions terminées (`status`, `ended_at`), lues par l'admin seulement. */
+    this.terminees = [];
     this.suite = 0;
+  }
+
+  vueAdmin(ligne) {
+    const { email, client_name: nom = null, client_phone: tel = null, status = 'active', ended_at: fin = null, ...entree } = ligne;
+    const service_names = entree.service_ids.map((id) => this.serveur.tables.Service.find((s) => String(s.id) === String(id))?.name).filter(Boolean);
+    return { ...entree, status, ended_at: fin, client_name: nom, client_phone: tel, client_email: email, service_names };
   }
 
   vue({ email: _email, ...entree }) { return entree; }
@@ -19,6 +27,10 @@ export class FauxAttente {
     const { methode, chemin, compte, corps } = req;
     if (this.serveur.donnees.parametresPublics.features.waitlist !== true) return { status: 404, json: { error: 'Indisponible', code: 'disabled' } };
     if (!compte) return { status: 401, json: { error: 'Non authentifié' } };
+    if (methode === 'GET' && chemin === '/waitlist/admin') {
+      if (compte.role !== 'admin') return { status: 403, json: { error: "Réservé à l'administrateur" } };
+      return { json: { active: this.lignes.map((l) => this.vueAdmin(l)), ended: this.terminees.map((l) => this.vueAdmin(l)) } };
+    }
     const miennes = () => this.lignes.filter((l) => l.email === compte.email);
     if (methode === 'GET' && chemin === '/waitlist/mine') return { json: { entries: miennes().map(this.vue) } };
     if (methode === 'POST' && chemin === '/waitlist') {

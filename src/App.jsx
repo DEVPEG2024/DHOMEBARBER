@@ -102,6 +102,7 @@ const BarberLeave = React.lazy(() => import('@/pages/admin/BarberLeave'));
 const BarberSettings = React.lazy(() => import('@/pages/admin/BarberSettings'));
 const AdminEvents = React.lazy(() => import('@/pages/admin/AdminEvents'));
 const AdminGiftCards = React.lazy(() => import('@/pages/admin/AdminGiftCards'));
+const AdminWaitlist = React.lazy(() => import('@/pages/admin/AdminWaitlist'));
 const AdminSubscriptions = React.lazy(() => import('@/pages/admin/AdminSubscriptions'));
 const AdminTextile = React.lazy(() => import('@/pages/admin/AdminTextile'));
 const AdminSalonEvents = React.lazy(() => import('@/pages/admin/AdminSalonEvents'));
@@ -468,6 +469,7 @@ const AppRoutes = () => {
           <Route path="/admin/feed/activite" element={<Suspense fallback={<LazyFallback />}><FeedActivity /></Suspense>} />
           <Route path="/admin/events" element={<Suspense fallback={<LazyFallback />}><AdminEvents /></Suspense>} />
           <Route path="/admin/gift-cards" element={<Suspense fallback={<LazyFallback />}><AdminGiftCards /></Suspense>} />
+          <Route path="/admin/waitlist" element={<Suspense fallback={<LazyFallback />}><AdminWaitlist /></Suspense>} />
           <Route path="/admin/subscriptions" element={<Suspense fallback={<LazyFallback />}><AdminSubscriptions /></Suspense>} />
           <Route path="/admin/concours" element={<Suspense fallback={<LazyFallback />}><AdminContest /></Suspense>} />
           <Route path="/admin/textile" element={<Suspense fallback={<LazyFallback />}><AdminTextile /></Suspense>} />
