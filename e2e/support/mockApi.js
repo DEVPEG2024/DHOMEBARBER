@@ -189,6 +189,7 @@ export class FauxServeur {
     // Liste d'attente par barber (routes /waitlist…) : ouverte ; un test la ferme avec
     // `api.donnees.parametresPublics.features.waitlist = false`
     this.donnees.parametresPublics.features.waitlist ??= true;
+    this.donnees.parametresPublics.features.waitlistAdmin ??= true;
     this.attente = new FauxAttente(this);
     // Spectateurs et écran du salon (docs/fonctions/coupe-spectateurs-contrat.md) : ouverts, comme en
     // production sans COUPE_SPECTATEURS=off ; un test les ferme avec

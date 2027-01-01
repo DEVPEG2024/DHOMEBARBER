@@ -2,7 +2,7 @@ import React, { useState, useMemo, useCallback, useEffect } from 'react';
 import { Outlet, Link, useLocation, Navigate } from 'react-router-dom';
 import {
   LayoutDashboard, Calendar, Users, Scissors, UserCircle,
-  BarChart3, Settings, Menu, X, ChevronLeft, ChevronDown, ShoppingBag, Star, Bell, Brain, Sun, Moon, ClipboardList, ShieldCheck, Sparkles, CalendarDays, Newspaper, Warehouse, PartyPopper, LogOut, Gift, GripVertical, Shirt, Camera, Handshake, Volume2, VolumeX, Bug, Activity, IdCard, Home, TrendingUp, Trophy, Repeat } from 'lucide-react';
+  BarChart3, Settings, Menu, X, ChevronLeft, ChevronDown, ShoppingBag, Star, Bell, Brain, Sun, Moon, ClipboardList, ShieldCheck, Sparkles, CalendarDays, Newspaper, Warehouse, PartyPopper, LogOut, Gift, GripVertical, Shirt, Camera, Handshake, Volume2, VolumeX, Bug, Activity, IdCard, Home, TrendingUp, Trophy, Repeat, Hourglass } from 'lucide-react';
 import { DragDropContext, Droppable, Draggable } from '@hello-pangea/dnd';
 import { useTheme } from '@/lib/ThemeContext';
 import { useAuth } from '@/lib/AuthContext';
@@ -15,6 +15,7 @@ import { api } from '@/api/apiClient';
 import { useCoupeEnabled } from '@/lib/coupe/coupeApi';
 import { useSubscriptionsFeature } from '@/lib/subscriptions';
 import { useContestFeature } from '@/lib/contest';
+import { useWaitlistAdminFeature } from '@/lib/waitlist';
 
 // All nav items with their default category
 const allNavItems = [
@@ -30,6 +31,9 @@ const allNavItems = [
   // Écritures réservées à l'admin côté serveur : ces pages ne s'ouvrent plus par une permission
   // barber (une ancienne permission en base n'y donne plus accès, la garde de route redirige)
   { path: '/admin/smart-agenda', icon: Brain, label: 'Agenda IA', adminOnly: true },
+  // Liste d'attente par barber (1er janv. 2027) : qui attend une place, et chez qui ; admin seulement,
+  // cachée tant que le serveur ne l'ouvre pas (`features.waitlistAdmin`, faux avec WAITLIST=off)
+  { path: '/admin/waitlist', icon: Hourglass, label: "Liste d'attente", adminOnly: true, waitlist: true },
   { path: '/admin/clients', icon: UserCircle, label: 'Clients', perm: 'clients', category: 'Clients' },
   // Cartes Gang : niveaux, habitués à relancer, top de la saison, écussons (admin seulement)
   { path: '/admin/gang-cards', icon: IdCard, label: 'Cartes Gang', adminOnly: true, category: 'Clients' },
@@ -167,10 +171,11 @@ export default function AdminLayout() {
   const coupeOn = useCoupeEnabled();
   const subscriptionsOn = useSubscriptionsFeature();
   const { enabled: contestOn } = useContestFeature();
+  const waitlistOn = useWaitlistAdminFeature(isAdmin);
 
   // Filter items by role/permissions
   const filteredItems = useMemo(() => {
-    const items = allNavItems.filter(item => (!item.coupe || coupeOn) && (!item.subscriptions || subscriptionsOn) && (!item.contest || contestOn));
+    const items = allNavItems.filter(item => (!item.coupe || coupeOn) && (!item.subscriptions || subscriptionsOn) && (!item.contest || contestOn) && (!item.waitlist || waitlistOn));
     if (!user || user.role === 'admin') {
       return items.filter(item => !item.barberOnly);
     }
@@ -180,7 +185,7 @@ export default function AdminLayout() {
       if (item.alwaysShow || item.barberOnly) return true;
       return perms.includes(item.perm);
     });
-  }, [user, coupeOn, subscriptionsOn, contestOn]);
+  }, [user, coupeOn, subscriptionsOn, contestOn, waitlistOn]);
 
   // Build default flat list
   const defaultFlatList = useMemo(() => buildDefaultFlatList(filteredItems), [filteredItems]);

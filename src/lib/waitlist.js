@@ -10,7 +10,10 @@ import { fr } from 'date-fns/locale';
 import { API_SERVER_URL, resolvedAppId, apiRequest, apiUrl } from '@/api/apiClient';
 import { dateFromKey } from '@/lib/availability';
 
-export const waitlistKeys = { feature: ['waitlistFeature'], mine: (email) => ['waitlist', 'mine', email] };
+export const waitlistKeys = {
+  feature: ['waitlistFeature'], mine: (email) => ['waitlist', 'mine', email],
+  adminFeature: ['waitlistAdminFeature'], admin: ['waitlist', 'admin'],
+};
 /** Aucune place trouvée dans les semaines chargées : fenêtre proposée, en jours, aujourd'hui compris. */
 export const OPEN_WINDOW_DAYS = 30;
 /** Raisons d'un jour sans place où quelqu'un peut encore se désister (pas un repos, ni un congé). */
@@ -18,21 +21,33 @@ const CAN_FREE_UP = ['full', 'duration'];
 
 const keyPlus = (key, days) => format(addDays(dateFromKey(key), days), 'yyyy-MM-dd');
 
-/** Drapeau `features.waitlist`. Ne rejette jamais : en cas d'échec, éteint. */
-export async function fetchWaitlistFeature() {
+/** Drapeau `features.waitlist` (ou `waitlistAdmin`). Ne rejette jamais : en cas d'échec, éteint. */
+async function fetchFeature(name) {
   try {
     const res = await fetch(`${API_SERVER_URL}/api/apps/public/prod/public-settings/by-id/${resolvedAppId}`);
     if (!res.ok) return false;
     const data = await res.json().catch(() => null);
-    return data?.features?.waitlist === true;
+    return data?.features?.[name] === true;
   } catch {
     return false;
   }
 }
 
 export function useWaitlistFeature() {
-  const { data } = useQuery({ queryKey: waitlistKeys.feature, queryFn: fetchWaitlistFeature, staleTime: 5 * 60 * 1000 });
+  const { data } = useQuery({ queryKey: waitlistKeys.feature, queryFn: () => fetchFeature('waitlist'), staleTime: 5 * 60 * 1000 });
   return data === true;
+}
+
+/** Entrée « Liste d'attente » du menu admin : cachée tant que le serveur n'a pas la lecture admin. */
+export function useWaitlistAdminFeature(enabled = true) {
+  const { data } = useQuery({ queryKey: waitlistKeys.adminFeature, queryFn: () => fetchFeature('waitlistAdmin'), enabled, staleTime: 5 * 60 * 1000 });
+  return enabled && data === true;
+}
+
+/** Inscriptions du salon (admin seul) : en cours, et terminées depuis moins de 30 jours. */
+export async function fetchAdminWaitlist() {
+  const res = await apiRequest('GET', apiUrl('/waitlist/admin'));
+  return { active: res?.active || [], ended: res?.ended || [] };
 }
 
 export const fetchMyWaitlist = async () => (await apiRequest('GET', apiUrl('/waitlist/mine')))?.entries || [];
