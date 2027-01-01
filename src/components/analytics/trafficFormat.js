@@ -51,6 +51,7 @@ const ACTION_LABELS = {
   privatisation_request: 'Demande de privatisation',
   last_minute_click: '« Réserver ce créneau » (Last Minute de l\'accueil ou du fil)',
   last_minute_share: '« Envoyer à un ami » (Last Minute de l\'accueil ou du fil)',
+  live_update_applied: 'Nouvelle version reçue par l\'app (une fois par appareil)',
 };
 export const actionLabel = (name) => ACTION_LABELS[name] || name;
 

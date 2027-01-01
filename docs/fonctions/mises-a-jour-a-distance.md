@@ -15,6 +15,7 @@
 | `vite.config.js` | version du build (`AAAAMMJJhhmmss-<commit>`), plugin `liveUpdateManifest` qui écrit `dist/ota/version.json` et `dist/ota/manifest.json` après le build, constante `LIVE_UPDATE_MIN_NATIVE` |
 | `src/lib/liveUpdatePolicy.js` | règles pures : adresse du site, lecture et contrôle du manifeste (`parseManifest`), décision (`decideUpdate`), liste pour le module (`manifestEntries`) |
 | `src/lib/liveUpdate.js` | branchement natif : `notifyAppReady`, version qui tourne lue dans `/ota/version.json` de l'app, version embarquée notée, versions en échec, vérification, téléchargement, `next` |
+| `src/components/shared/LiveUpdateNotice.jsx` | message « Nouvelle version prête » et bouton « Actualiser » |
 | `src/main.jsx` | `initLiveUpdate()` tout en haut, avant le reste (sans effet sur le site) |
 | `capacitor.config.ts` | réglages du module : `autoUpdate: false`, `statsUrl: ''`, `resetWhenUpdate`, `appReadyTimeout: 30000`, `keepUrlPathAfterReload` |
 | `vercel.json` | `/ota/*` sans cache et lisible depuis l'app (`Access-Control-Allow-Origin: *`) |
@@ -52,6 +53,15 @@ Conséquence voulue : le build Vercel du commit qui a servi au build store (fait
 - **Version qui démarre mais avec un défaut** : corriger et pousser (nouvelle version), ou revenir en arrière sur Vercel (les apps suivent, pas en dessous de leur build store).
 - **Coupure d'urgence** : variable Vercel `LIVE_UPDATE=off` puis redéploiement → manifeste `enabled: false`, les apps gardent ce qu'elles ont. La retirer et redéployer pour reprendre.
 - Un nouveau build store efface les versions téléchargées (`resetWhenUpdate`) : l'app repart de la sienne.
+
+## Message « Nouvelle version prête » et version reçue (31 déc. 2026)
+
+- Demande du propriétaire : la mise à jour à distance était invisible (numéro de version inchangé, « Mettre à jour » du store affiché après chaque envoi), elle semblait en panne.
+- `src/components/shared/LiveUpdateNotice.jsx` : dès que la version est téléchargée (`setReady` de `liveUpdate.js`, après `next`), un message en bas de l'écran propose « Actualiser » (`CapacitorUpdater.reload()`, qui prend la version en attente, à la même page). Sans rien toucher, rien ne change : prise au prochain passage en arrière-plan. Croix : caché jusqu'à la version suivante ou au prochain lancement.
+- Seulement sur les pages de `PAGES` (accueil, mes rendez-vous, fil, profil…) : jamais pendant une réservation, un match, un achat, ni sur l'agenda. Sous les fenêtres de l'app (`z-40`), caché clavier ouvert.
+- Le message est dans le code qui tourne **avant** la mise à jour : un téléphone le voit à partir de la mise à jour **suivant** celle qui l'apporte.
+- Version reçue : action `live_update_applied` (`{ version }`) de la mesure d'audience, une fois par appareil et par version (`dhb-ota-reported`), jamais pour la version du store ni si le client a refusé la mesure. Avec `platform` et `app_version` de la session, elle dit quels téléphones ont vraiment reçu la mise à jour (constat du 31 déc. 2026 : prouvé sur iPhone par une inscription à la liste d'attente depuis la 1.0.15, aucune trace encore sur Android).
+- Tests : `e2e/nouvelle-version-prete.spec.js` (app Android simulée par un faux pont Capacitor).
 
 ## Données et stores
 
