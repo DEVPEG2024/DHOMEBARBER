@@ -9,11 +9,14 @@
 // - Vérification 4 s après le lancement, puis au retour au premier plan (15 min au moins entre
 //   deux) ; seuls les fichiers modifiés sont téléchargés ; la version est prise au prochain
 //   passage en arrière-plan ou au prochain lancement (`next`), à la même page
-//   (`keepUrlPathAfterReload`), jamais pendant que la personne se sert de l'app.
+//   (`keepUrlPathAfterReload`), jamais pendant que la personne se sert de l'app, sauf si elle
+//   touche « Actualiser » (LiveUpdateNotice.jsx, `applyReadyUpdate`).
+// - Version reçue à distance notée une fois par appareil et par version (`live_update_applied`,
+//   mesure d'audience, refus respecté) : seule trace que les mises à jour arrivent vraiment.
 import { CapacitorUpdater } from '@capgo/capacitor-updater';
 import { App } from '@capacitor/app';
 import { isNative, platform } from '@/lib/capacitor';
-import { reportError } from '@/lib/analytics';
+import { isAnalyticsOptedOut, reportError, track } from '@/lib/analytics';
 import {
   LIVE_UPDATE_MANIFEST_URL,
   LIVE_UPDATE_VERSION_PATH,
@@ -27,12 +30,16 @@ const CHECK_DELAY_MS = 4000;
 const RECHECK_MS = 15 * 60 * 1000;
 const BUILTIN_KEY = 'dhb-ota-builtin'; // { version, build } : version du build store installé
 const FAILED_KEY = 'dhb-ota-failed'; // versions qui n'ont pas démarré sur cet appareil
+const REPORTED_KEY = 'dhb-ota-reported'; // dernière version reçue à distance déjà notée
 const MAX_FAILED = 20;
 
 let started = false;
 let checking = false;
 let lastCheck = 0;
 let nativeBuild = null;
+let currentId = null; // version active du module (« builtin » = celle du build store)
+let readyVersion = null; // version téléchargée, prise au prochain passage en arrière-plan
+const readyListeners = new Set();
 let running = null; // { version, content } de ce qui tourne (ota/version.json de l'app)
 let builtinVersion = null;
 let failedVersions = [];
@@ -90,7 +97,6 @@ async function readRunningVersion() {
 // Lancement : version qui tourne, version embarquée par le build store, versions en échec
 async function noteLaunch() {
   // En premier, avant toute autre attente : c'est lui qui empêche le retour arrière automatique
-  let currentId = null;
   try {
     const { bundle } = await CapacitorUpdater.notifyAppReady();
     currentId = bundle?.id ?? null;
@@ -119,6 +125,33 @@ async function noteLaunch() {
   } catch { /* rien d'enregistré */ }
 }
 
+// Version reçue à distance qui tourne bien sur cet appareil : notée une seule fois. Au moment de la
+// vérification (4 s après le lancement) : la mesure d'audience a démarré
+function noteReceivedVersion() {
+  if (!currentId || currentId === 'builtin' || !running || isAnalyticsOptedOut()) return;
+  if (readJson(REPORTED_KEY, null) === running.version) return;
+  track('live_update_applied', { version: running.version });
+  writeJson(REPORTED_KEY, running.version);
+}
+
+function setReady(version) {
+  if (readyVersion === version) return;
+  readyVersion = version;
+  readyListeners.forEach((fn) => fn());
+}
+
+/** Version téléchargée et prête, ou null (`useSyncExternalStore`, LiveUpdateNotice.jsx). */
+export const getReadyUpdate = () => readyVersion;
+export function subscribeReadyUpdate(fn) {
+  readyListeners.add(fn);
+  return () => readyListeners.delete(fn);
+}
+
+/** « Actualiser » : prend tout de suite la version mise en attente, à la même page. */
+export async function applyReadyUpdate() {
+  await CapacitorUpdater.reload();
+}
+
 async function fetchManifest() {
   const res = await fetch(`${LIVE_UPDATE_MANIFEST_URL}?t=${Date.now()}`, { cache: 'no-store' });
   if (!res.ok) throw new Error(`manifeste ${res.status}`);
@@ -144,7 +177,8 @@ async function check() {
       platform,
       nativeBuild: await loadNativeBuild(),
     });
-    if (!decision.download) return;
+    // Plus rien à prendre (retour arrière ou coupure sur le site) : le message disparaît
+    if (!decision.download) { setReady(null); return; }
 
     // Déjà téléchargée (lancement précédent) : il suffit de la mettre en attente
     const { bundles = [] } = await CapacitorUpdater.list();
@@ -161,6 +195,7 @@ async function check() {
       });
     }
     await CapacitorUpdater.next({ id: bundle.id });
+    setReady(manifest.version);
   } catch (err) {
     if (!isNetworkError(err)) report(`Mise à jour à distance : ${String(err?.message || err).slice(0, 150)}`);
   } finally {
@@ -172,7 +207,7 @@ async function check() {
 export function initLiveUpdate() {
   if (!isNative || started) return;
   started = true;
-  noteLaunch().finally(() => setTimeout(check, CHECK_DELAY_MS));
+  noteLaunch().finally(() => setTimeout(() => { noteReceivedVersion(); check(); }, CHECK_DELAY_MS));
   try {
     App.addListener('resume', () => {
       if (Date.now() - lastCheck >= RECHECK_MS) check();

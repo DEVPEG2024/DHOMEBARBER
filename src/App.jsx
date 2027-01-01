@@ -8,6 +8,7 @@ import PageNotFound from './lib/PageNotFound';
 import { AuthProvider, useAuth } from '@/lib/AuthContext';
 import { ThemeProvider } from '@/lib/ThemeContext';
 import { MusicProvider, MusicRouteSync } from '@/lib/MusicContext';
+import LiveUpdateNotice from '@/components/shared/LiveUpdateNotice';
 import MusicToggle from '@/components/shared/MusicToggle';
 import ErrorBoundary from '@/components/ErrorBoundary';
 import { queryFailed } from '@/components/shared/LoadError';
@@ -534,6 +535,8 @@ function App() {
                     le morceau aussi (chant de la Coupe sur ses pages) */}
                 <MusicRouteSync />
                 <MusicToggle />
+                {/* Apps : version reçue à distance, « Actualiser » (jamais sur le site) */}
+                <LiveUpdateNotice />
               </Router>
               <SonnerToaster />
             </QueryClientProvider>
